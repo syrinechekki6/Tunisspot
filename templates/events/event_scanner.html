@@ -1,0 +1,196 @@
+{% extends 'base.html' %}
+
+{% block title %}Scanner Guichet - {{ event.titre }} | TunisSpot{% endblock %}
+
+{% block extra_head %}
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<div class="max-w-6xl mx-auto px-4 sm:px-6 py-10 space-y-8">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+            <span class="px-3 py-1 rounded-full bg-teal-100 text-teal-800 text-[10px] font-black uppercase tracking-widest">
+                <i class="fa-solid fa-qrcode mr-1"></i> Contrôle d'Accès Organisateur
+            </span>
+            <h1 class="text-2xl sm:text-3xl font-black text-slate-900 mt-1">{{ event.titre }}</h1>
+            <p class="text-xs text-slate-500">{{ event.lieu.nom }} • {{ event.date_debut|date:"d/m/Y H:i" }}</p>
+        </div>
+        <div class="flex items-center space-x-3">
+            <div class="px-4 py-2.5 rounded-2xl bg-slate-900 text-white text-center">
+                <span class="block text-[10px] uppercase text-slate-400 font-bold">Entrées scannées</span>
+                <span class="text-lg font-black text-emerald-400"><span id="scannedCount">{{ total_scannes }}</span> / <span id="issuedCount">{{ total_emis }}</span></span>
+            </div>
+            <a href="{% url 'events:event_detail' event.id %}" class="px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 hover:bg-slate-50">
+                Fiche Événement
+            </a>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- SCANNER CAMÉRA + SAISIE MANUELLE -->
+        <div class="lg:col-span-5 bg-white rounded-3xl p-6 shadow-sm border border-slate-200 space-y-5">
+            <h2 class="text-base font-black text-slate-900">
+                <i class="fa-solid fa-camera text-teal-600 mr-1.5"></i> Scanner un QR Code
+            </h2>
+
+            <div id="qrReader" class="rounded-2xl overflow-hidden bg-slate-950 min-h-[240px] flex items-center justify-center text-slate-400 text-xs">
+                Chargement de la caméra...
+            </div>
+
+            <div class="flex items-center space-x-2">
+                <button type="button" id="startCamBtn" class="flex-1 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-black transition">
+                    <i class="fa-solid fa-video mr-1"></i> Activer Caméra
+                </button>
+                <button type="button" id="stopCamBtn" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
+                    Pause
+                </button>
+            </div>
+
+            <div class="pt-4 border-t border-slate-100 space-y-2">
+                <label class="block text-xs font-bold text-slate-700 uppercase">Ou saisir un N° de billet / Token QR</label>
+                <div class="flex space-x-2">
+                    <input type="text" id="manualCodeInput" placeholder="Ex: TS-2026-A1B2C3"
+                           class="flex-1 px-3.5 py-2.5 text-xs font-mono bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-teal-500">
+                    <button type="button" id="manualCheckBtn" class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-teal-600 text-white text-xs font-black transition">
+                        Valider
+                    </button>
+                </div>
+            </div>
+
+            <div id="scanResultBox" class="hidden p-4 rounded-2xl border text-xs font-bold"></div>
+        </div>
+
+        <!-- TABLEAU DES BILLETS ÉMIS -->
+        <div class="lg:col-span-7 bg-white rounded-3xl p-6 shadow-sm border border-slate-200 space-y-4">
+            <h2 class="text-base font-black text-slate-900">
+                <i class="fa-solid fa-ticket text-amber-500 mr-1.5"></i> Registre des billets ({{ billets|length }})
+            </h2>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs">
+                    <thead>
+                        <tr class="border-b border-slate-200 text-slate-400 uppercase text-[10px]">
+                            <th class="py-2 pr-3">N° Billet</th>
+                            <th class="py-2 pr-3">Titulaire</th>
+                            <th class="py-2 pr-3">Statut</th>
+                            <th class="py-2 text-right">PDF</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        {% for b in billets %}
+                        <tr>
+                            <td class="py-3 pr-3 font-mono font-bold text-slate-800">{{ b.numero_billet }}</td>
+                            <td class="py-3 pr-3 font-bold text-slate-900">{{ b.nom_detenteur }}</td>
+                            <td class="py-3 pr-3">
+                                {% if b.statut == 'UTILISE' %}
+                                <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px]">
+                                    Scanné ({{ b.scanne_le|date:"H:i" }})
+                                </span>
+                                {% elif b.statut == 'VALIDE' %}
+                                <span class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold text-[10px]">
+                                    En attente
+                                </span>
+                                {% else %}
+                                <span class="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700 font-bold text-[10px]">
+                                    Annulé
+                                </span>
+                                {% endif %}
+                            </td>
+                            <td class="py-3 text-right">
+                                <a href="{% url 'events:ticket_pdf_download' b.token_qr %}" target="_blank" class="text-teal-700 hover:underline font-bold">
+                                    PDF
+                                </a>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="4" class="py-8 text-center text-slate-400">Aucun billet réservé pour le moment.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    const apiUrl = "{% url 'events:event_checkin_api' event.id %}";
+    const csrfToken = "{{ csrf_token }}";
+    const resultBox = document.getElementById('scanResultBox');
+    let html5Qr = null;
+    let lastScan = '';
+    let lastScanAt = 0;
+
+    function showResult(type, msg) {
+        resultBox.classList.remove('hidden', 'bg-emerald-50', 'border-emerald-300', 'text-emerald-900', 'bg-amber-50', 'border-amber-300', 'text-amber-900', 'bg-rose-50', 'border-rose-300', 'text-rose-900');
+        if (type === 'valid') {
+            resultBox.classList.add('bg-emerald-50', 'border-emerald-300', 'text-emerald-900');
+        } else if (type === 'already_used') {
+            resultBox.classList.add('bg-amber-50', 'border-amber-300', 'text-amber-900');
+        } else {
+            resultBox.classList.add('bg-rose-50', 'border-rose-300', 'text-rose-900');
+        }
+        resultBox.textContent = msg;
+    }
+
+    async function verifyCode(code) {
+        if (!code) return;
+        const resp = await fetch(apiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+            body: JSON.stringify({ code: code })
+        });
+        const data = await resp.json();
+        showResult(data.status, data.message || 'Réponse inconnue');
+        if (data.status === 'valid') {
+            if (typeof data.total_scannes !== 'undefined') {
+                document.getElementById('scannedCount').textContent = data.total_scannes;
+                document.getElementById('issuedCount').textContent = data.total_emis;
+            }
+            setTimeout(() => window.location.reload(), 1100);
+        }
+    }
+
+    document.getElementById('manualCheckBtn')?.addEventListener('click', () => {
+        const val = document.getElementById('manualCodeInput')?.value.trim();
+        verifyCode(val);
+    });
+
+    document.getElementById('startCamBtn')?.addEventListener('click', async () => {
+        if (typeof Html5Qrcode === 'undefined') {
+            showResult('error', 'Librairie caméra indisponible hors-ligne. Utilisez la saisie manuelle.');
+            return;
+        }
+        if (!html5Qr) {
+            html5Qr = new Html5Qrcode("qrReader");
+        }
+        try {
+            await html5Qr.start(
+                { facingMode: "environment" },
+                { fps: 10, qrbox: { width: 220, height: 220 } },
+                (decodedText) => {
+                    const now = Date.now();
+                    if (decodedText === lastScan && now - lastScanAt < 3000) return;
+                    lastScan = decodedText;
+                    lastScanAt = now;
+                    verifyCode(decodedText);
+                }
+            );
+        } catch (err) {
+            showResult('error', 'Caméra non accessible (' + err + '). Utilisez la saisie manuelle.');
+        }
+    });
+
+    document.getElementById('stopCamBtn')?.addEventListener('click', () => {
+        if (html5Qr) {
+            html5Qr.stop().catch(() => {});
+        }
+    });
+})();
+</script>
+{% endblock %}

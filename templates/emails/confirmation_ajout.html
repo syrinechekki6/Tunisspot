@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>TunisSpot - Confirmation de l'ajout de votre lieu</title>
+    <style>
+        body { font-family: Arial, sans-serif; background-color: #f4f4f4; color: #333333; margin: 0; padding: 0; }
+        .container { max-width: 600px; margin: 20px auto; background: #ffffff; border-radius: 10px; overflow: hidden; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08); }
+        .header { background-color: #111827; padding: 24px 20px; text-align: center; color: #ccff00; }
+        .content { padding: 30px; line-height: 1.6; }
+        .spot-box { background-color: #f0fdfa; border-left: 4px solid #0d9488; padding: 14px 18px; margin: 18px 0; border-radius: 6px; }
+        .footer { text-align: center; padding: 18px; font-size: 12px; color: #777777; background-color: #f9f9f9; }
+    </style>
+</head>
+<body style="font-family: Arial, sans-serif; background-color: #f4f4f4; color: #333333; margin: 0; padding: 20px 0;">
+    <div class="container" style="max-width: 600px; margin: 0 auto; background: #ffffff; border-radius: 10px; overflow: hidden; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);">
+        <div class="header" style="background-color: #111827; padding: 24px 20px; text-align: center; color: #ccff00;">
+            <p style="margin: 0 0 6px; font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: #94a3b8;">TunisSpot</p>
+            <h1 style="margin: 0; font-size: 22px; color: #ccff00;">Confirmation de l'ajout de votre lieu</h1>
+        </div>
+        <div class="content" style="padding: 30px; line-height: 1.6;">
+            <p style="margin-top: 0;">Bonjour <strong>{{ user_name }}</strong>,</p>
+            <p>Merci beaucoup <strong>{{ user_name }}</strong> pour votre contribution et votre engagement envers la communauté TunisSpot !</p>
+            <div class="spot-box" style="background-color: #f0fdfa; border-left: 4px solid #0d9488; padding: 14px 18px; margin: 18px 0; border-radius: 6px;">
+                <p style="margin: 0 0 4px; font-size: 12px; color: #0f766e; text-transform: uppercase; font-weight: bold;">Spot enregistré</p>
+                <p style="margin: 0; font-size: 17px; font-weight: bold; color: #0f172a;">{{ spot_name }}</p>
+                {% if spot_quartier or spot_adresse %}
+                <p style="margin: 6px 0 0; font-size: 13px; color: #475569;">
+                    {% if spot_quartier %}{{ spot_quartier }}{% endif %}{% if spot_quartier and spot_adresse %} — {% endif %}{% if spot_adresse %}{{ spot_adresse }}{% endif %}
+                </p>
+                {% endif %}
+            </div>
+            {% if is_active %}
+            <p>Votre lieu <strong>"{{ spot_name }}"</strong> a bien été enregistré et publié immédiatement sur TunisSpot.</p>
+            {% else %}
+            <p>Votre nouveau lieu <strong>"{{ spot_name }}"</strong> a bien été enregistré dans notre système. Il est actuellement en cours de vérification par notre équipe de modération et sera visible par tous les utilisateurs dès son approbation.</p>
+            {% endif %}
+            <p style="margin-bottom: 0;">À très bientôt sur TunisSpot,<br><strong>L'équipe TunisSpot</strong></p>
+        </div>
+        <div class="footer" style="text-align: center; padding: 18px; font-size: 12px; color: #777777; background-color: #f9f9f9;">
+            © 2026 TunisSpot - Tous droits réservés.
+        </div>
+    </div>
+</body>
+</html>

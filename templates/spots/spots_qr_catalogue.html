@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Catalogue Complet des Spots ({{ total_spots }}) - TunisSpot</title>
+    <style>
+        :root {
+            --bg: #f1f5f9;
+            --card: #ffffff;
+            --ink: #0f172a;
+            --muted: #475569;
+            --subtle: #64748b;
+            --border: #e2e8f0;
+            --teal: #0d9488;
+            --teal-dark: #0f766e;
+            --teal-soft: #f0fdfa;
+            --amber: #f59e0b;
+            --amber-soft: #fffbeb;
+            --amber-ink: #92400e;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+            background: var(--bg);
+            color: var(--ink);
+            line-height: 1.5;
+            -webkit-font-smoothing: antialiased;
+        }
+        a { color: inherit; text-decoration: none; }
+        .container {
+            max-width: 1040px;
+            margin: 0 auto;
+            padding: 0 16px;
+        }
+        .topbar {
+            background: #0f172a;
+            color: #f8fafc;
+            padding: 24px 0 28px;
+            border-bottom: 1px solid #1e293b;
+        }
+        .topbar-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+        }
+        .pill-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 12px;
+            border-radius: 999px;
+            background: rgba(20, 184, 166, 0.18);
+            border: 1px solid rgba(45, 212, 191, 0.35);
+            color: #5eead4;
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            margin-bottom: 8px;
+        }
+        h1 {
+            margin: 0;
+            font-size: 24px;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+        }
+        .subtitle {
+            margin: 6px 0 0;
+            font-size: 13px;
+            color: #cbd5e1;
+        }
+        .nav-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 9px 14px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 700;
+            transition: background-color 0.15s ease;
+            border: 1px solid transparent;
+            cursor: pointer;
+        }
+        .btn-ghost {
+            background: rgba(255, 255, 255, 0.1);
+            border-color: rgba(255, 255, 255, 0.16);
+            color: #ffffff;
+        }
+        .btn-ghost:hover { background: rgba(255, 255, 255, 0.18); }
+        .btn-teal {
+            background: var(--teal);
+            color: #ffffff;
+        }
+        .btn-teal:hover { background: var(--teal-dark); }
+        .btn-dark {
+            background: #0f172a;
+            color: #ffffff;
+        }
+        .btn-dark:hover { background: var(--teal); }
+        .btn-amber {
+            background: var(--amber-soft);
+            color: var(--amber-ink);
+            border-color: #fde68a;
+        }
+        .btn-amber:hover { background: #fef3c7; }
+        .search-bar {
+            margin-top: 20px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .search-input {
+            flex: 1 1 240px;
+            padding: 11px 14px;
+            border-radius: 12px;
+            border: 1px solid #334155;
+            background: #ffffff;
+            color: var(--ink);
+            font-size: 14px;
+            outline: none;
+        }
+        .search-select {
+            flex: 0 1 220px;
+            padding: 11px 14px;
+            border-radius: 12px;
+            border: 1px solid #334155;
+            background: #ffffff;
+            color: var(--ink);
+            font-size: 13px;
+            font-weight: 600;
+            outline: none;
+        }
+        .results-meta {
+            margin: 18px 0 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 13px;
+            color: var(--muted);
+            font-weight: 600;
+        }
+        .spots-list {
+            display: flex;
+            flex-direction: column;
+            gap: 22px;
+            padding-bottom: 40px;
+        }
+        .spot-card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 22px;
+            overflow: hidden;
+            box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+        }
+        .spot-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+        }
+        @media (min-width: 780px) {
+            .spot-grid {
+                grid-template-columns: 320px 1fr;
+            }
+            h1 { font-size: 28px; }
+        }
+        .spot-media {
+            position: relative;
+            min-height: 220px;
+            background: linear-gradient(135deg, #0f172a 0%, #0d9488 100%);
+        }
+        .spot-media img {
+            width: 100%;
+            height: 100%;
+            min-height: 220px;
+            object-fit: cover;
+            display: block;
+        }
+        .media-top {
+            position: absolute;
+            top: 12px;
+            left: 12px;
+            right: 12px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+        .media-bottom {
+            position: absolute;
+            bottom: 12px;
+            left: 12px;
+            background: rgba(15, 23, 42, 0.85);
+            color: #ffffff;
+            padding: 5px 11px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 700;
+        }
+        .cat-chip {
+            background: rgba(255, 255, 255, 0.95);
+            color: var(--ink);
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 700;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
+        }
+        .pepite-chip {
+            background: linear-gradient(135deg, #f59e0b 0%, #ea580c 100%);
+            color: #ffffff;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 800;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+        }
+        .spot-body {
+            padding: 20px 22px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+        .spot-header {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 10px;
+        }
+        .spot-title {
+            margin: 0;
+            font-size: 20px;
+            font-weight: 800;
+            color: var(--ink);
+        }
+        .spot-loc {
+            margin: 4px 0 0;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--teal-dark);
+        }
+        .price-pill {
+            padding: 6px 12px;
+            border-radius: 10px;
+            background: var(--teal-soft);
+            color: var(--teal-dark);
+            border: 1px solid #99f6e4;
+            font-size: 12px;
+            font-weight: 800;
+            white-space: nowrap;
+        }
+        .spot-desc {
+            margin: 0;
+            font-size: 14px;
+            color: var(--muted);
+            white-space: pre-line;
+        }
+        .info-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 8px 14px;
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 12px 14px;
+            font-size: 12.5px;
+            color: #334155;
+        }
+        .info-link {
+            color: var(--teal-dark);
+            font-weight: 700;
+            text-decoration: underline;
+            word-break: break-all;
+        }
+        .tags-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+        .tag {
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 700;
+            background: #f1f5f9;
+            color: #334155;
+            border: 1px solid #e2e8f0;
+        }
+        .tag-teal { background: #f0fdfa; color: #0f766e; border-color: #ccfbf1; }
+        .tag-amber { background: #fffbeb; color: #92400e; border-color: #fde68a; }
+        .tag-sky { background: #f0f9ff; color: #0369a1; border-color: #bae6fd; }
+        .tag-rose { background: #fff1f2; color: #be123c; border-color: #fecdd3; }
+        .tag-green { background: #f0fdf4; color: #15803d; border-color: #bbf7d0; }
+        .sub-section {
+            padding-top: 12px;
+            border-top: 1px solid #f1f5f9;
+        }
+        .sub-title {
+            margin: 0 0 8px;
+            font-size: 11px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--subtle);
+        }
+        .menu-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+            gap: 8px;
+        }
+        .menu-item {
+            background: var(--amber-soft);
+            border: 1px solid #fde68a;
+            border-radius: 10px;
+            padding: 8px 10px;
+            font-size: 12px;
+        }
+        .menu-item-top {
+            display: flex;
+            justify-content: space-between;
+            gap: 8px;
+            font-weight: 700;
+            color: var(--amber-ink);
+        }
+        .menu-item-desc {
+            margin: 3px 0 0;
+            font-size: 11px;
+            color: #78350f;
+        }
+        .photos-strip {
+            display: flex;
+            gap: 8px;
+            overflow-x: auto;
+            padding-bottom: 4px;
+        }
+        .photos-strip img {
+            width: 96px;
+            height: 72px;
+            border-radius: 10px;
+            object-fit: cover;
+            flex-shrink: 0;
+            border: 1px solid var(--border);
+        }
+        .reviews-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .review-box {
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 9px 12px;
+            font-size: 12px;
+        }
+        .review-head {
+            display: flex;
+            justify-content: space-between;
+            gap: 8px;
+            font-weight: 700;
+            margin-bottom: 3px;
+        }
+        .promo-box {
+            background: #fff1f2;
+            border: 1px solid #fecdd3;
+            color: #9f1239;
+            border-radius: 10px;
+            padding: 8px 12px;
+            font-size: 12px;
+        }
+        .actions-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            padding-top: 6px;
+        }
+        .empty-state {
+            background: #ffffff;
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 40px 20px;
+            text-align: center;
+            color: var(--muted);
+            font-weight: 700;
+        }
+        .footer {
+            background: #0f172a;
+            color: #94a3b8;
+            text-align: center;
+            padding: 20px 16px;
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body>
+    <header class="topbar">
+        <div class="container">
+            <div class="topbar-row">
+                <div>
+                    <div class="pill-badge">QR Guide Scanné &bull; TunisSpot</div>
+                    <h1>Tous les Spots de TunisSpot ({{ total_spots }})</h1>
+                    <p class="subtitle">
+                        Catalogue complet avec adresse, horaires, tarifs, équipements, transports, avis et menus détaillés.
+                    </p>
+                </div>
+                <div class="nav-actions">
+                    <a href="{% url 'spots:home' %}" class="btn btn-ghost">Accueil</a>
+                    <a href="{% url 'spots:spots_qr_page' %}" class="btn btn-ghost">Voir le QR Code</a>
+                    <a href="{% url 'spots:spot_list' %}" class="btn btn-teal">Explorer le site</a>
+                </div>
+            </div>
+
+            <div class="search-bar">
+                <input type="text" id="qrSearchInput" class="search-input"
+                       placeholder="Rechercher un spot, quartier, adresse, plat, équipement...">
+                <select id="qrCategoryFilter" class="search-select">
+                    <option value="">Toutes les catégories</option>
+                    {% for cat in categories %}
+                    <option value="{{ cat.libelle|lower }}">{{ cat.libelle }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+    </header>
+
+    <main class="container">
+        <div class="results-meta">
+            <span id="qrCountLabel">{{ total_spots }} spot{{ total_spots|pluralize:"s" }} affiché{{ total_spots|pluralize:"s" }}</span>
+            <span>Grand Tunis &bull; TunisSpot</span>
+        </div>
+
+        <div class="spots-list" id="qrSpotsContainer">
+            {% for spot in spots %}
+            <article class="spot-card qr-spot-item"
+                     data-search="{{ spot.nom|lower }} {{ spot.categorie.libelle|lower }} {{ spot.quartier.nom|default:''|lower }} {{ spot.adresse|lower }} {{ spot.description|default:''|lower }} {% for plat in spot.plats.all %}{{ plat.nom|lower }} {% endfor %}"
+                     data-category="{{ spot.categorie.libelle|lower }}">
+                <div class="spot-grid">
+                    <div class="spot-media">
+                        <img src="{{ spot.image_principale }}"
+                             alt="{{ spot.nom }}"
+                             loading="lazy"
+                             onerror="this.style.display='none'">
+                        <div class="media-top">
+                            <span class="cat-chip">{{ spot.categorie.libelle }}</span>
+                            {% if spot.est_pepite_locale %}
+                            <span class="pepite-chip">&#128142; Pépite Locale</span>
+                            {% endif %}
+                        </div>
+                        <div class="media-bottom">
+                            &#9733; {{ spot.note_moyenne }}/5 ({{ spot.nombre_avis }} avis)
+                        </div>
+                    </div>
+
+                    <div class="spot-body">
+                        <div class="spot-header">
+                            <div>
+                                <h2 class="spot-title">{{ spot.nom }}</h2>
+                                <p class="spot-loc">&#128205; {{ spot.quartier.nom|default:"Grand Tunis" }} &mdash; {{ spot.adresse }}</p>
+                            </div>
+                            <span class="price-pill">{{ spot.fourchette_prix }} &bull; ~{{ spot.prix_moyen }} DT/pers</span>
+                        </div>
+
+                        {% if spot.description %}
+                        <p class="spot-desc">{{ spot.description }}</p>
+                        {% endif %}
+
+                        <div class="info-grid">
+                            <div><strong>Horaires :</strong> {{ spot.horaires }}</div>
+                            <div><strong>Affluence :</strong> {{ spot.get_indice_foule_display }}</div>
+                            {% if spot.telephone %}
+                            <div>
+                                <strong>Téléphone :</strong>
+                                <a href="tel:{{ spot.telephone }}" class="info-link">{{ spot.telephone }}</a>
+                            </div>
+                            {% endif %}
+                            {% if spot.site_web %}
+                            <div>
+                                <strong>Web :</strong>
+                                <a href="{{ spot.site_web }}" target="_blank" rel="noopener" class="info-link">{{ spot.site_web }}</a>
+                            </div>
+                            {% endif %}
+                            <div style="grid-column: 1 / -1;">
+                                <strong>GPS :</strong> {{ spot.latitude|floatformat:4 }}, {{ spot.longitude|floatformat:4 }}
+                                <a href="https://www.google.com/maps/search/?api=1&query={{ spot.latitude }},{{ spot.longitude }}" target="_blank" rel="noopener" class="info-link">
+                                    (Ouvrir Google Maps)
+                                </a>
+                            </div>
+                        </div>
+
+                        <div class="tags-row">
+                            {% if spot.wifi %}<span class="tag tag-teal">Wi-Fi</span>{% endif %}
+                            {% if spot.terrasse %}<span class="tag tag-amber">Terrasse</span>{% endif %}
+                            {% if spot.vue_mer %}<span class="tag tag-sky">Vue mer</span>{% endif %}
+                            {% if spot.parking %}<span class="tag">Parking</span>{% endif %}
+                            {% if spot.acces_pmr %}<span class="tag">Accès PMR</span>{% endif %}
+                            {% if spot.climatisation %}<span class="tag tag-sky">Climatisation</span>{% endif %}
+                            {% if spot.ambiance_romantique %}<span class="tag tag-rose">Romantique</span>{% endif %}
+                            {% if spot.ambiance_famille %}<span class="tag tag-green">Famille</span>{% endif %}
+                            {% if spot.ambiance_amis %}<span class="tag">Entre amis</span>{% endif %}
+                            {% if spot.halal %}<span class="tag tag-green">100% Halal</span>{% endif %}
+                            {% if spot.vegetarien %}<span class="tag tag-green">Options végétariennes</span>{% endif %}
+                        </div>
+
+                        {% if spot.plats.all %}
+                        <div class="sub-section">
+                            <p class="sub-title">Menu &amp; Spécialités ({{ spot.plats.count }})</p>
+                            <div class="menu-grid">
+                                {% for plat in spot.plats.all %}
+                                <div class="menu-item">
+                                    <div class="menu-item-top">
+                                        <span>{{ plat.nom }}{% if plat.est_populaire %} &#9733;{% endif %}</span>
+                                        <span>{{ plat.prix }} DT</span>
+                                    </div>
+                                    <p class="menu-item-desc">{{ plat.categorie_plat }}{% if plat.description %} &bull; {{ plat.description }}{% endif %}</p>
+                                </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                        {% endif %}
+
+                        {% if spot.dessertes.all %}
+                        <div class="sub-section">
+                            <p class="sub-title">Transports à proximité</p>
+                            <div class="tags-row">
+                                {% for d in spot.dessertes.all %}
+                                <span class="tag tag-sky">{{ d.station.nom }} ({{ d.station.type }}) &bull; {{ d.distance_metres }}m ({{ d.temps_marche_minutes }} min)</span>
+                                {% endfor %}
+                            </div>
+                        </div>
+                        {% endif %}
+
+                        {% if spot.offres_actives or spot.evenements.all %}
+                        <div class="sub-section">
+                            <p class="sub-title">Offres &amp; Événements</p>
+                            <div class="reviews-list">
+                                {% for offre in spot.offres_actives %}
+                                <div class="promo-box">
+                                    <strong>-{{ offre.reduction_pourcentage }}% &bull; {{ offre.titre }}</strong>
+                                    {% if offre.code_promo %} (Code : <code>{{ offre.code_promo }}</code>){% endif %}
+                                    &mdash; {{ offre.description }}
+                                </div>
+                                {% endfor %}
+                                {% for ev in spot.evenements.all %}
+                                <div class="review-box">
+                                    <strong>Événement : {{ ev.titre }}</strong> ({{ ev.date_debut|date:"d/m/Y H:i" }})
+                                </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                        {% endif %}
+
+                        {% if spot.photos_approuvees %}
+                        <div class="sub-section">
+                            <p class="sub-title">Photos ({{ spot.photos_approuvees|length }})</p>
+                            <div class="photos-strip">
+                                {% for photo in spot.photos_approuvees %}
+                                <img src="{{ photo.url }}" alt="{{ photo.legende|default:spot.nom }}" loading="lazy" onerror="this.style.display='none'">
+                                {% endfor %}
+                            </div>
+                        </div>
+                        {% endif %}
+
+                        {% if spot.avis_approuves %}
+                        <div class="sub-section">
+                            <p class="sub-title">Avis des visiteurs ({{ spot.avis_approuves|length }})</p>
+                            <div class="reviews-list">
+                                {% for avis in spot.avis_approuves|slice:":3" %}
+                                <div class="review-box">
+                                    <div class="review-head">
+                                        <span>{{ avis.user.username }} ({{ avis.get_type_visiteur_display }})</span>
+                                        <span>&#9733; {{ avis.note }}/5</span>
+                                    </div>
+                                    <div>{{ avis.commentaire }}</div>
+                                </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                        {% endif %}
+
+                        <div class="actions-row">
+                            <a href="{% url 'spots:spot_detail' spot.slug %}" class="btn btn-dark">Voir la fiche complète</a>
+                            {% if spot.plats.all %}
+                            <a href="{% url 'spots:spot_menu' spot.slug %}" class="btn btn-amber">Menu complet</a>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </article>
+            {% empty %}
+            <div class="empty-state">
+                Aucun spot actif disponible pour le moment.
+            </div>
+            {% endfor %}
+        </div>
+
+        <div id="qrNoResults" class="empty-state" style="display: none; margin-bottom: 40px;">
+            Aucun spot ne correspond à votre recherche.
+        </div>
+    </main>
+
+    <footer class="footer">
+        &copy; 2026 TunisSpot &bull; Catalogue complet des spots de Tunis
+    </footer>
+
+    <script>
+        (function () {
+            var searchInput = document.getElementById('qrSearchInput');
+            var categoryFilter = document.getElementById('qrCategoryFilter');
+            var items = document.querySelectorAll('.qr-spot-item');
+            var countLabel = document.getElementById('qrCountLabel');
+            var noResults = document.getElementById('qrNoResults');
+
+            function filterSpots() {
+                var q = (searchInput && searchInput.value ? searchInput.value : '').trim().toLowerCase();
+                var cat = (categoryFilter && categoryFilter.value ? categoryFilter.value : '').trim().toLowerCase();
+                var visible = 0;
+
+                for (var i = 0; i < items.length; i++) {
+                    var item = items[i];
+                    var text = item.getAttribute('data-search') || '';
+                    var itemCat = item.getAttribute('data-category') || '';
+                    var matchesQuery = !q || text.indexOf(q) !== -1;
+                    var matchesCat = !cat || itemCat === cat;
+                    var show = matchesQuery && matchesCat;
+                    item.style.display = show ? '' : 'none';
+                    if (show) visible++;
+                }
+
+                if (countLabel) {
+                    countLabel.textContent = visible + ' spot' + (visible > 1 ? 's' : '') + ' affiché' + (visible > 1 ? 's' : '');
+                }
+                if (noResults) {
+                    noResults.style.display = (items.length > 0 && visible === 0) ? 'block' : 'none';
+                }
+            }
+
+            if (searchInput) searchInput.addEventListener('input', filterSpots);
+            if (categoryFilter) categoryFilter.addEventListener('change', filterSpots);
+        })();
+    </script>
+</body>
+</html>
