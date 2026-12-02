@@ -1,10 +1,13 @@
 import random
+from django.core.paginator import Paginator
 from django.http import HttpResponse
 from django.shortcuts import render, get_object_or_404, redirect
+from django.urls import reverse
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.db.models import Q, Avg, Prefetch
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from .models import Lieu, Categorie, Quartier, Plat, Avis, Photo, Revendication, Signalement
 from .forms import LieuForm, PlatForm, AvisForm, PhotoForm, RevendicationForm, SignalementForm
 from events.models import Evenement, OffrePromotion
@@ -19,6 +22,7 @@ from .services import (
     generate_spots_qr_png_bytes,
     get_spots_qr_connection_info,
     get_spots_qr_target_url,
+    notify_low_rating_review,
     send_spot_creation_confirmation_email,
 )
 def home(request):
@@ -329,9 +333,26 @@ def spot_detail(request, slug):
     if request.user.is_authenticated:
         is_favorite = ListeFavoris.objects.filter(user=request.user, lieux=spot).exists()
 
+    tri_avis = request.GET.get('tri_avis', 'recent')
+    avis_order_map = {
+        'recent': ('-date_publication',),
+        'ancien': ('date_publication',),
+        'note_desc': ('-note', '-date_publication'),
+        'note_asc': ('note', '-date_publication'),
+        'confiance': ('-score_confiance', '-date_publication'),
+    }
+    if tri_avis not in avis_order_map:
+        tri_avis = 'recent'
+    avis_list = spot.avis.select_related('user').order_by(*avis_order_map[tri_avis])
+
+    show_five_star_notif = bool(request.session.pop('show_five_star_avis_notif', False))
+
     return render(request, 'spots/spot_detail.html', {
         'spot': spot,
         'is_favorite': is_favorite,
+        'avis_list': avis_list,
+        'selected_tri_avis': tri_avis,
+        'show_five_star_notif': show_five_star_notif,
     })
 
 def random_spot(request):
@@ -653,17 +674,80 @@ def avis_create(request, lieu_id):
 
             Notification.objects.create(
                 user=request.user,
-                titre="Avis publié !",
-                message=f"Merci pour votre évaluation de {lieu.nom}. Vous remportez +15 points !",
+                titre="Wow ! 5 étoiles ! 🎉" if avis.note == 5 else "Avis publié !",
+                message=(
+                    f"Merci pour votre excellente évaluation de {lieu.nom} ! (+15 points)"
+                    if avis.note == 5
+                    else f"Merci pour votre évaluation de {lieu.nom}. Vous remportez +15 points !"
+                ),
                 lien=f"/spot/{lieu.slug}/"
             )
 
-            messages.success(request, "Votre avis a été publié avec succès ! (+15 points)")
+            notify_low_rating_review(avis)
+
+            if avis.note == 5:
+                request.session['show_five_star_avis_notif'] = True
+            else:
+                messages.success(request, "Votre avis a été publié avec succès ! (+15 points)")
             return redirect('spots:spot_detail', slug=lieu.slug)
+        if not getattr(form, 'hostile_words_detected', None):
+            messages.error(request, "La publication de votre avis a été bloquée. Veuillez modifier votre commentaire et réessayer.")
     else:
         form = AvisForm()
 
     return render(request, 'spots/avis_form.html', {'form': form, 'lieu': lieu, 'title': f"Noter {lieu.nom}"})
+
+def _get_safe_next_url(request, fallback_url):
+    next_url = (request.POST.get('next') or request.GET.get('next') or '').strip()
+    if next_url and url_has_allowed_host_and_scheme(
+        next_url,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        return next_url
+    return fallback_url
+
+
+@login_required
+def avis_history(request):
+    """Historique des avis publiés par l'utilisateur connecté."""
+    all_user_avis = Avis.objects.filter(user=request.user)
+    total_avis = all_user_avis.count()
+    avg_val = all_user_avis.aggregate(avg=Avg('note'))['avg']
+    note_moyenne = round(avg_val, 1) if avg_val is not None else 0.0
+    total_cinq_etoiles = all_user_avis.filter(note=5).count()
+
+    avis_qs = (
+        all_user_avis
+        .select_related('lieu', 'lieu__categorie', 'lieu__quartier')
+        .prefetch_related('versions')
+        .order_by('-date_publication')
+    )
+
+    query = (request.GET.get('q') or '').strip()
+    if query:
+        avis_qs = avis_qs.filter(lieu__nom__icontains=query)
+
+    selected_note = (request.GET.get('note') or '').strip()
+    if selected_note in {'1', '2', '3', '4', '5'}:
+        avis_qs = avis_qs.filter(note=int(selected_note))
+    else:
+        selected_note = ''
+
+    paginator = Paginator(avis_qs, 6)
+    page_obj = paginator.get_page(request.GET.get('page'))
+
+    return render(request, 'spots/avis_history.html', {
+        'page_obj': page_obj,
+        'avis_list': page_obj.object_list,
+        'total_avis': total_avis,
+        'note_moyenne': note_moyenne,
+        'total_cinq_etoiles': total_cinq_etoiles,
+        'query': query,
+        'selected_note': selected_note,
+        'filtered_count': paginator.count,
+    })
+
 
 @login_required
 def avis_edit(request, pk):
@@ -672,16 +756,30 @@ def avis_edit(request, pk):
         messages.error(request, "Vous ne pouvez modifier que vos propres avis.")
         return redirect('spots:spot_detail', slug=avis.lieu.slug)
 
+    default_url = reverse('spots:spot_detail', kwargs={'slug': avis.lieu.slug})
+    next_url = _get_safe_next_url(request, default_url)
+
     if request.method == 'POST':
+        previous_note = avis.note
         form = AvisForm(request.POST, instance=avis)
         if form.is_valid():
             avis = form.save()
+            if previous_note >= 2 and avis.note < 2:
+                notify_low_rating_review(avis)
             messages.success(request, "Votre avis a été mis à jour avec succès.")
-            return redirect('spots:spot_detail', slug=avis.lieu.slug)
+            return redirect(next_url)
+        if not getattr(form, 'hostile_words_detected', None):
+            messages.error(request, "La mise à jour de votre avis a été bloquée. Veuillez modifier votre commentaire et réessayer.")
     else:
         form = AvisForm(instance=avis)
 
-    return render(request, 'spots/avis_form.html', {'form': form, 'lieu': avis.lieu, 'title': f"Modifier mon avis sur {avis.lieu.nom}", 'is_edit': True})
+    return render(request, 'spots/avis_form.html', {
+        'form': form,
+        'lieu': avis.lieu,
+        'title': f"Modifier mon avis sur {avis.lieu.nom}",
+        'is_edit': True,
+        'next_url': next_url,
+    })
 
 @login_required
 def avis_delete(request, pk):
@@ -691,13 +789,16 @@ def avis_delete(request, pk):
         return redirect('spots:spot_detail', slug=avis.lieu.slug)
 
     lieu = avis.lieu
+    default_url = reverse('spots:spot_detail', kwargs={'slug': lieu.slug})
+    next_url = _get_safe_next_url(request, default_url)
+
     if request.method == 'POST':
         avis.delete()
         lieu.calculer_note_moyenne()
         messages.success(request, "Votre avis a été supprimé.")
-        return redirect('spots:spot_detail', slug=lieu.slug)
+        return redirect(next_url)
 
-    return render(request, 'spots/avis_confirm_delete.html', {'avis': avis})
+    return render(request, 'spots/avis_confirm_delete.html', {'avis': avis, 'next_url': next_url})
 
 # CRUD PHOTOS DE LA COMMUNAUTÉ ET DU PROPRIÉTAIRE
 @login_required

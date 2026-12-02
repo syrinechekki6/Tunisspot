@@ -205,6 +205,9 @@
                                     <a href="{% url 'itineraries:favoris' %}" class="flex items-center px-4 py-2 hover:bg-slate-50 hover:text-rose-600">
                                         <i class="fa-solid fa-heart w-6 text-slate-400"></i> Mes Lieux Favoris
                                     </a>
+                                    <a href="{% url 'spots:avis_history' %}" class="flex items-center px-4 py-2 hover:bg-slate-50 hover:text-teal-600">
+                                        <i class="fa-solid fa-clock-rotate-left w-6 text-slate-400"></i> Historique des avis
+                                    </a>
                                     <a href="{% url 'itineraries:my_itineraries' %}" class="flex items-center px-4 py-2 hover:bg-slate-50 hover:text-teal-600">
                                         <i class="fa-solid fa-route w-6 text-slate-400"></i> Mes Itinéraires
                                     </a>
@@ -306,6 +309,9 @@
                     </a>
                     <a href="{% url 'itineraries:favoris' %}" class="block px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
                         <i class="fa-solid fa-heart text-rose-500 mr-2"></i> Mes Favoris
+                    </a>
+                    <a href="{% url 'spots:avis_history' %}" class="block px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                        <i class="fa-solid fa-clock-rotate-left text-teal-600 mr-2"></i> Historique des avis
                     </a>
                     <a href="{% url 'itineraries:my_itineraries' %}" class="block px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
                         <i class="fa-solid fa-route text-slate-400 mr-2"></i> Mes Itinéraires

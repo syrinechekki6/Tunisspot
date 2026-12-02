@@ -1,5 +1,6 @@
 from django import forms
 from .models import Lieu, Plat, Avis, Photo, Revendication, Signalement
+from .services import detecter_mots_hostiles
 
 class LieuForm(forms.ModelForm):
     image_principale = forms.CharField(
@@ -61,6 +62,22 @@ class PhotoForm(forms.ModelForm):
         }
 
 class AvisForm(forms.ModelForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.hostile_words_detected = []
+
+    def clean_commentaire(self):
+        commentaire = self.cleaned_data.get('commentaire', '')
+        mots_detectes = detecter_mots_hostiles(commentaire)
+        if mots_detectes:
+            self.hostile_words_detected = mots_detectes
+            mots_affiches = ', '.join(f'« {mot} »' for mot in mots_detectes)
+            raise forms.ValidationError(
+                f"Votre commentaire contient un mot interdit ({mots_affiches}) qui ne respecte pas "
+                "la charte de bonne conduite de TunisSpot. Veuillez modifier votre commentaire et réessayer."
+            )
+        return commentaire
+
     class Meta:
         model = Avis
         fields = ['note', 'note_qualite', 'note_service', 'note_prix', 'note_ambiance', 'commentaire']

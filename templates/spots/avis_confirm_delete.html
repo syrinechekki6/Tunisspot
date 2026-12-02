@@ -14,7 +14,10 @@
         </p>
         <form method="POST" class="flex items-center justify-center space-x-3">
             {% csrf_token %}
-            <a href="{% url 'spots:spot_detail' avis.lieu.slug %}" class="px-5 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 transition">Annuler</a>
+            {% if next_url %}
+            <input type="hidden" name="next" value="{{ next_url }}">
+            {% endif %}
+            <a href="{{ next_url|default:'' }}{% if not next_url %}{% url 'spots:spot_detail' avis.lieu.slug %}{% endif %}" class="px-5 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 transition">Annuler</a>
             <button type="submit" class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow transition">Confirmer la suppression</button>
         </form>
     </div>

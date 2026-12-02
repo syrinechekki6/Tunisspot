@@ -801,3 +801,76 @@ def generate_spots_qr_png_bytes(target_url: str, fill_color: str = '#0F172A', ba
 def generate_spots_qr_base64(target_url: str) -> str:
     """Retourne le QR Code encodé en Base64 prêt pour l'affichage dans un tag <img>."""
     return base64.b64encode(generate_spots_qr_png_bytes(target_url)).decode('ascii')
+
+
+# =====================================================================
+# MODÉRATION DES AVIS : MOTS HOSTILES & NOTIFICATION NOTE < 2/5
+# =====================================================================
+
+MOTS_HOSTILES = ["bhim", "kalb", "debile", "vache", "stupid"]
+_MOTS_HOSTILES_RE = re.compile(
+    r'\b(?:' + '|'.join(re.escape(mot) for mot in MOTS_HOSTILES) + r')\b',
+    re.IGNORECASE,
+)
+
+
+def detecter_mots_hostiles(texte: str | None) -> list[str]:
+    """
+    Détecte les mots hostiles complets dans `texte` (insensible à la casse),
+    sans faux positifs sur les sous-chaînes d'autres mots.
+    """
+    if not texte:
+        return []
+    trouves: list[str] = []
+    vus: set[str] = set()
+    for match in _MOTS_HOSTILES_RE.finditer(str(texte)):
+        mot_norm = match.group(0).lower()
+        if mot_norm not in vus:
+            vus.add(mot_norm)
+            trouves.append(mot_norm)
+    return trouves
+
+
+def notify_low_rating_review(avis) -> list:
+    """
+    Crée automatiquement une notification au niveau du site pour les avis
+    ayant une note strictement inférieure à 2/5 (note < 2).
+    Notifie les administrateurs/modérateurs ainsi que le propriétaire du lieu.
+    """
+    if avis is None or avis.note is None or avis.note >= 2:
+        return []
+
+    from django.db.models import Q
+    from users.models import Notification, Utilisateur
+
+    lieu = avis.lieu
+    destinataires = list(
+        Utilisateur.objects.filter(
+            Q(is_staff=True) | Q(role__in=['ADMIN', 'MODERATEUR'])
+        ).distinct()
+    )
+    if lieu.proprietaire_id and all(u.pk != lieu.proprietaire_id for u in destinataires):
+        destinataires.append(lieu.proprietaire)
+
+    extrait = (avis.commentaire or '').strip()
+    if len(extrait) > 120:
+        extrait = extrait[:117] + '...'
+
+    titre = f"⚠️ Avis très faible ({avis.note}/5) : {lieu.nom}"
+    message = (
+        f"{avis.user.username} a publié un avis avec une note de {avis.note}/5 "
+        f"sur « {lieu.nom} » : « {extrait} »"
+    )
+    lien = f"/spot/{lieu.slug}/"
+
+    notifications = []
+    for dest in destinataires:
+        notifications.append(
+            Notification.objects.create(
+                user=dest,
+                titre=titre,
+                message=message,
+                lien=lien,
+            )
+        )
+    return notifications

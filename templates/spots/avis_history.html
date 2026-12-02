@@ -1,0 +1,277 @@
+{% extends 'base.html' %}
+
+{% block title %}Historique des avis - TunisSpot{% endblock %}
+
+{% block content %}
+<div class="bg-slate-900 text-white py-10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+                <span class="px-3 py-1 rounded-full bg-teal-500/20 text-teal-300 text-xs font-bold uppercase tracking-wider mb-2 inline-block">
+                    <i class="fa-solid fa-clock-rotate-left mr-1"></i> Mes Contributions
+                </span>
+                <h1 class="text-3xl font-black tracking-tight">Historique des avis</h1>
+                <p class="text-xs sm:text-sm text-slate-400 mt-1">
+                    Consultez, filtrez, modifiez ou suivez les anciennes versions de vos avis publiés sur TunisSpot.
+                </p>
+            </div>
+            <a href="{% url 'spots:spot_list' %}" class="px-4 py-2.5 bg-teal-500 hover:bg-teal-400 text-slate-950 font-bold text-xs rounded-xl shadow transition self-start sm:self-auto inline-flex items-center space-x-2">
+                <i class="fa-solid fa-compass"></i>
+                <span>Explorer les spots</span>
+            </a>
+        </div>
+    </div>
+</div>
+
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+
+    <!-- STATISTIQUES EN HAUT -->
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="bg-white p-6 rounded-3xl shadow-sm border border-slate-200 flex items-center justify-between">
+            <div>
+                <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Total d'avis publiés</span>
+                <span class="text-3xl font-black text-slate-900 block mt-1">{{ total_avis }}</span>
+                <span class="text-[11px] text-teal-600 font-semibold"><i class="fa-solid fa-comments mr-1"></i> Toutes vos évaluations</span>
+            </div>
+            <div class="w-12 h-12 rounded-2xl bg-teal-50 text-teal-600 flex items-center justify-center text-xl">
+                <i class="fa-solid fa-pen-to-square"></i>
+            </div>
+        </div>
+
+        <div class="bg-white p-6 rounded-3xl shadow-sm border border-slate-200 flex items-center justify-between">
+            <div>
+                <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Note moyenne</span>
+                <span class="text-3xl font-black text-slate-900 block mt-1">{{ note_moyenne|floatformat:1 }} <span class="text-base font-bold text-slate-400">/ 5</span></span>
+                <span class="text-[11px] text-amber-600 font-semibold"><i class="fa-solid fa-star mr-1"></i> Moyenne de vos notes</span>
+            </div>
+            <div class="w-12 h-12 rounded-2xl bg-amber-50 text-amber-500 flex items-center justify-center text-xl">
+                <i class="fa-solid fa-star-half-stroke"></i>
+            </div>
+        </div>
+
+        <div class="bg-white p-6 rounded-3xl shadow-sm border border-slate-200 flex items-center justify-between">
+            <div>
+                <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Avis 5 étoiles</span>
+                <span class="text-3xl font-black text-slate-900 block mt-1">{{ total_cinq_etoiles }}</span>
+                <span class="text-[11px] text-emerald-600 font-semibold"><i class="fa-solid fa-award mr-1"></i> Coups de cœur partagés</span>
+            </div>
+            <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-xl">
+                <i class="fa-solid fa-trophy"></i>
+            </div>
+        </div>
+    </div>
+
+    <!-- RECHERCHE & FILTRES PAR NOTE -->
+    <div class="bg-white rounded-3xl p-6 shadow-sm border border-slate-200 space-y-4">
+        <form method="GET" action="{% url 'spots:avis_history' %}" class="flex flex-col md:flex-row md:items-center gap-3">
+            {% if selected_note %}
+            <input type="hidden" name="note" value="{{ selected_note }}">
+            {% endif %}
+            <div class="relative flex-1">
+                <i class="fa-solid fa-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                <input type="text"
+                       name="q"
+                       value="{{ query }}"
+                       placeholder="Rechercher par nom d'établissement..."
+                       class="w-full pl-10 pr-4 py-2.5 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-teal-500 focus:outline-none">
+            </div>
+            <div class="flex items-center space-x-2">
+                <button type="submit" class="px-5 py-2.5 bg-slate-900 hover:bg-teal-600 text-white text-xs font-bold rounded-xl transition">
+                    Rechercher
+                </button>
+                {% if query or selected_note %}
+                <a href="{% url 'spots:avis_history' %}" class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition">
+                    Réinitialiser
+                </a>
+                {% endif %}
+            </div>
+        </form>
+
+        <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
+            <span class="text-xs font-bold text-slate-500 mr-1">Filtrer par note :</span>
+            <a href="{% url 'spots:avis_history' %}{% if query %}?q={{ query|urlencode }}{% endif %}"
+               class="px-3 py-1.5 rounded-full text-xs font-bold transition {% if not selected_note %}bg-teal-600 text-white shadow-xs{% else %}bg-slate-100 text-slate-700 hover:bg-slate-200{% endif %}">
+                Toutes
+            </a>
+            {% for n in "54321"|make_list %}
+            <a href="{% url 'spots:avis_history' %}?note={{ n }}{% if query %}&q={{ query|urlencode }}{% endif %}"
+               class="px-3 py-1.5 rounded-full text-xs font-bold transition inline-flex items-center space-x-1 {% if selected_note == n %}bg-amber-500 text-white shadow-xs{% else %}bg-slate-100 text-slate-700 hover:bg-amber-50 hover:text-amber-700{% endif %}">
+                <span>{{ n }}</span>
+                <i class="fa-solid fa-star text-[10px] {% if selected_note == n %}text-white{% else %}text-amber-400{% endif %}"></i>
+            </a>
+            {% endfor %}
+
+            <span class="ml-auto text-xs font-semibold text-slate-400">
+                {{ filtered_count }} résultat{{ filtered_count|pluralize }}
+            </span>
+        </div>
+    </div>
+
+    <!-- LISTE DES CARTES D'AVIS -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {% for avis in avis_list %}
+        <div class="spot-card bg-white rounded-3xl overflow-hidden shadow-sm border border-slate-200 flex flex-col justify-between">
+            <div>
+                <!-- En-tête établissement : Image + Nom + Statut -->
+                <div class="flex items-start gap-4 p-5 border-b border-slate-100 bg-slate-50/60">
+                    <a href="{% url 'spots:spot_detail' avis.lieu.slug %}" class="w-20 h-20 rounded-2xl overflow-hidden flex-shrink-0 border border-slate-200 bg-slate-100">
+                        <img src="{{ avis.lieu.image_principale }}" alt="{{ avis.lieu.nom }}" class="w-full h-full object-cover">
+                    </a>
+                    <div class="flex-1 min-w-0">
+                        <div class="flex items-start justify-between gap-2">
+                            <a href="{% url 'spots:spot_detail' avis.lieu.slug %}" class="font-black text-base text-slate-900 hover:text-teal-600 transition truncate block">
+                                {{ avis.lieu.nom }}
+                            </a>
+                            {% if avis.statut_moderation == 'APPROUVE' %}
+                            <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold whitespace-nowrap">
+                                <i class="fa-solid fa-circle-check mr-1"></i>{{ avis.get_statut_moderation_display }}
+                            </span>
+                            {% elif avis.statut_moderation == 'EN_ATTENTE' %}
+                            <span class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold whitespace-nowrap">
+                                <i class="fa-solid fa-clock mr-1"></i>{{ avis.get_statut_moderation_display }}
+                            </span>
+                            {% else %}
+                            <span class="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-bold whitespace-nowrap">
+                                <i class="fa-solid fa-ban mr-1"></i>{{ avis.get_statut_moderation_display }}
+                            </span>
+                            {% endif %}
+                        </div>
+
+                        <p class="text-xs text-slate-500 mt-0.5">
+                            {% if avis.lieu.categorie %}{{ avis.lieu.categorie.libelle }}{% endif %}
+                            {% if avis.lieu.quartier %} • {{ avis.lieu.quartier.nom }}{% endif %}
+                        </p>
+
+                        <!-- Note avec étoiles + Date de publication -->
+                        <div class="mt-2.5 flex flex-wrap items-center gap-3">
+                            <div class="flex items-center space-x-1 text-xs">
+                                {% for i in "12345"|make_list %}
+                                <i class="fa-solid fa-star {% if forloop.counter <= avis.note %}text-amber-400{% else %}text-slate-200{% endif %}"></i>
+                                {% endfor %}
+                                <span class="ml-1.5 font-black text-slate-800">{{ avis.note }}/5</span>
+                            </div>
+                            <span class="text-[11px] font-medium text-slate-400">
+                                <i class="fa-regular fa-calendar mr-1"></i>{{ avis.date_publication|date:"d M Y à H:i" }}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Commentaire publié -->
+                <div class="p-5 space-y-4">
+                    <p class="text-xs sm:text-sm text-slate-700 leading-relaxed whitespace-pre-line">{{ avis.commentaire }}</p>
+
+                    <!-- Historique des anciennes versions de l'avis -->
+                    {% with versions=avis.versions.all %}
+                    {% if versions %}
+                    <details class="rounded-2xl bg-slate-50 border border-slate-200/80 p-3 text-xs">
+                        <summary class="cursor-pointer font-bold text-slate-700 hover:text-teal-600 flex items-center justify-between select-none">
+                            <span>
+                                <i class="fa-solid fa-history text-teal-600 mr-1.5"></i>
+                                Anciennes versions ({{ versions|length }})
+                            </span>
+                            <span class="text-[10px] text-slate-400 font-semibold">Afficher / Masquer</span>
+                        </summary>
+                        <div class="mt-3 space-y-2.5 pt-2.5 border-t border-slate-200/80">
+                            {% for version in versions %}
+                            <div class="p-3 rounded-xl bg-white border border-slate-200/70 space-y-1">
+                                <div class="flex items-center justify-between text-[11px]">
+                                    <span class="font-bold text-slate-800">Version {{ version.numero_version }}</span>
+                                    <span class="text-slate-400">{{ version.date_version|date:"d M Y à H:i" }}</span>
+                                </div>
+                                <div class="flex items-center space-x-1 text-[10px]">
+                                    {% for i in "12345"|make_list %}
+                                    <i class="fa-solid fa-star {% if forloop.counter <= version.note %}text-amber-400{% else %}text-slate-200{% endif %}"></i>
+                                    {% endfor %}
+                                    <span class="ml-1 font-bold text-slate-600">{{ version.note }}/5</span>
+                                </div>
+                                <p class="text-xs text-slate-600 leading-relaxed">{{ version.commentaire }}</p>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </details>
+                    {% endif %}
+                    {% endwith %}
+                </div>
+            </div>
+
+            <!-- Actions : Voir fiche, Modifier, Supprimer -->
+            <div class="px-5 py-3.5 bg-slate-50/70 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
+                <a href="{% url 'spots:spot_detail' avis.lieu.slug %}#avisSection" class="font-bold text-teal-600 hover:underline inline-flex items-center space-x-1">
+                    <span>Voir l'établissement</span>
+                    <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                </a>
+                <div class="flex items-center space-x-2">
+                    <a href="{% url 'spots:avis_edit' avis.id %}?next={% url 'spots:avis_history' %}"
+                       class="px-3 py-1.5 bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 rounded-xl font-bold inline-flex items-center space-x-1 transition">
+                        <i class="fa-solid fa-pen text-[10px]"></i>
+                        <span>Modifier</span>
+                    </a>
+                    <a href="{% url 'spots:avis_delete' avis.id %}?next={% url 'spots:avis_history' %}"
+                       class="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-xl font-bold inline-flex items-center space-x-1 transition">
+                        <i class="fa-solid fa-trash text-[10px]"></i>
+                        <span>Supprimer</span>
+                    </a>
+                </div>
+            </div>
+        </div>
+        {% empty %}
+        <div class="col-span-full bg-white rounded-3xl p-12 text-center border border-slate-200 space-y-3">
+            <div class="w-14 h-14 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto text-2xl">
+                <i class="fa-regular fa-comment-dots"></i>
+            </div>
+            <h3 class="text-base font-black text-slate-900">Aucun avis trouvé</h3>
+            <p class="text-xs text-slate-500 max-w-md mx-auto">
+                {% if query or selected_note %}
+                Aucun avis ne correspond à votre recherche ou au filtre sélectionné.
+                {% else %}
+                Vous n'avez encore publié aucun avis. Partagez votre première expérience sur un spot tunisien !
+                {% endif %}
+            </p>
+            <div class="pt-2">
+                {% if query or selected_note %}
+                <a href="{% url 'spots:avis_history' %}" class="inline-block px-5 py-2.5 bg-slate-900 hover:bg-teal-600 text-white text-xs font-bold rounded-xl transition">
+                    Voir tous mes avis
+                </a>
+                {% else %}
+                <a href="{% url 'spots:spot_list' %}" class="inline-block px-5 py-2.5 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold rounded-xl transition">
+                    Découvrir les établissements
+                </a>
+                {% endif %}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <!-- PAGINATION -->
+    {% if page_obj.has_other_pages %}
+    <nav aria-label="Pagination des avis" class="flex items-center justify-center space-x-2 pt-2">
+        {% if page_obj.has_previous %}
+        <a href="?page={{ page_obj.previous_page_number }}{% if query %}&q={{ query|urlencode }}{% endif %}{% if selected_note %}&note={{ selected_note }}{% endif %}"
+           class="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold rounded-xl transition">
+            <i class="fa-solid fa-chevron-left mr-1 text-[10px]"></i> Précédent
+        </a>
+        {% endif %}
+
+        {% for num in page_obj.paginator.page_range %}
+            {% if page_obj.number == num %}
+            <span class="px-3.5 py-2 bg-teal-600 text-white text-xs font-bold rounded-xl shadow-xs">{{ num }}</span>
+            {% else %}
+            <a href="?page={{ num }}{% if query %}&q={{ query|urlencode }}{% endif %}{% if selected_note %}&note={{ selected_note }}{% endif %}"
+               class="px-3.5 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold rounded-xl transition">
+                {{ num }}
+            </a>
+            {% endif %}
+        {% endfor %}
+
+        {% if page_obj.has_next %}
+        <a href="?page={{ page_obj.next_page_number }}{% if query %}&q={{ query|urlencode }}{% endif %}{% if selected_note %}&note={{ selected_note }}{% endif %}"
+           class="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold rounded-xl transition">
+            Suivant <i class="fa-solid fa-chevron-right ml-1 text-[10px]"></i>
+        </a>
+        {% endif %}
+    </nav>
+    {% endif %}
+
+</div>
+{% endblock %}

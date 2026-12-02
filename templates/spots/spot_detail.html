@@ -2,7 +2,85 @@
 
 {% block title %}{{ spot.nom }} - Avis, Menu, Photos & Transports | TunisSpot{% endblock %}
 
+{% block extra_head %}
+<style>
+    @keyframes tunisspotFiveStarFadeIn {
+        from {
+            opacity: 0;
+            transform: translateY(-10px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+    .animate-five-star-fade-in {
+        animation: tunisspotFiveStarFadeIn 0.45s ease-out forwards;
+    }
+</style>
+{% endblock %}
+
 {% block content %}
+{% if show_five_star_notif %}
+<div data-five-star-notif class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
+    <div class="animate-five-star-fade-in bg-emerald-50 border border-emerald-200 rounded-3xl shadow-md shadow-emerald-900/5 p-6 sm:p-8 relative">
+        <div class="flex items-center justify-between mb-4">
+            <span class="inline-flex items-center px-3 py-1 rounded-full bg-emerald-200/80 text-emerald-900 text-[11px] font-bold uppercase tracking-wider">
+                AVIS PUBLIÉ AVEC SUCCÈS
+            </span>
+            <button type="button"
+                    onclick="this.closest('[data-five-star-notif]').remove()"
+                    aria-label="Fermer la notification"
+                    class="w-7 h-7 rounded-full text-emerald-700 hover:bg-emerald-100 flex items-center justify-center transition">
+                <i class="fa-solid fa-xmark text-sm"></i>
+            </button>
+        </div>
+
+        <div class="text-center space-y-2.5">
+            <div class="w-14 h-14 mx-auto rounded-full bg-emerald-200/75 text-emerald-700 flex items-center justify-center text-2xl shadow-xs">
+                🎉
+            </div>
+
+            <h2 class="text-xl sm:text-2xl font-black text-emerald-900">
+                Wow ! 5 étoiles !
+            </h2>
+
+            <div class="flex items-center justify-center space-x-1.5 text-amber-400 text-lg" aria-label="5 étoiles sur 5">
+                <i class="fa-solid fa-star"></i>
+                <i class="fa-solid fa-star"></i>
+                <i class="fa-solid fa-star"></i>
+                <i class="fa-solid fa-star"></i>
+                <i class="fa-solid fa-star"></i>
+            </div>
+
+            <p class="text-sm sm:text-base font-bold text-emerald-800 pt-1">
+                Votre avis a été publié avec succès !
+            </p>
+
+            <p class="text-xs sm:text-sm text-emerald-900/80 max-w-xl mx-auto leading-relaxed">
+                Merci pour votre excellente évaluation ! Votre expérience positive aide les autres utilisateurs à découvrir les meilleurs endroits de Tunisie.
+            </p>
+        </div>
+
+        <div class="mt-5 p-4 rounded-2xl bg-emerald-100/70 border border-emerald-200/80 space-y-1">
+            <p class="text-xs sm:text-sm font-bold text-emerald-950 flex items-center">
+                <i class="fa-regular fa-heart text-emerald-700 mr-2"></i>
+                <span>Votre contribution compte !</span>
+            </p>
+            <p class="text-xs text-emerald-900/85">
+                Continuez à partager vos bonnes expériences avec la communauté TunisSpot ❤️
+            </p>
+        </div>
+
+        <div class="mt-5">
+            <a href="{% url 'spots:spot_list' %}" class="w-full py-3 px-5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs sm:text-sm font-bold flex items-center justify-center space-x-2 transition shadow-sm">
+                <span>Découvrir d'autres lieux ✨</span>
+            </a>
+        </div>
+    </div>
+</div>
+{% endif %}
+
 <!-- SPOT HEADER / BREADCRUMB -->
 <div class="bg-white border-b border-slate-200">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5">
@@ -452,9 +530,28 @@
                     </div>
                 </div>
 
+                <!-- Sort Bar for Reviews -->
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5 pb-4 border-b border-slate-100">
+                    <span class="text-xs font-bold text-slate-600">
+                        <i class="fa-solid fa-comments text-teal-600 mr-1.5"></i> {{ avis_list.count }} avis publié{{ avis_list.count|pluralize }}
+                    </span>
+                    <form method="GET" action="#avisSection" class="flex items-center space-x-2">
+                        <label for="tri_avis" class="text-xs font-bold text-slate-500 whitespace-nowrap">
+                            <i class="fa-solid fa-arrow-up-wide-short text-teal-600 mr-1"></i> Trier les avis :
+                        </label>
+                        <select id="tri_avis" name="tri_avis" onchange="this.form.submit()" class="px-3 py-1.5 text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl text-slate-700 focus:outline-none focus:border-teal-500 cursor-pointer">
+                            <option value="recent" {% if selected_tri_avis == 'recent' %}selected{% endif %}>Plus récents</option>
+                            <option value="ancien" {% if selected_tri_avis == 'ancien' %}selected{% endif %}>Plus anciens</option>
+                            <option value="note_desc" {% if selected_tri_avis == 'note_desc' %}selected{% endif %}>Meilleures notes (5 → 1)</option>
+                            <option value="note_asc" {% if selected_tri_avis == 'note_asc' %}selected{% endif %}>Notes les plus basses (1 → 5)</option>
+                            <option value="confiance" {% if selected_tri_avis == 'confiance' %}selected{% endif %}>Score de confiance</option>
+                        </select>
+                    </form>
+                </div>
+
                 <!-- Reviews List -->
                 <div class="space-y-6">
-                    {% for avis in spot.avis.all %}
+                    {% for avis in avis_list %}
                     <div class="p-4 rounded-2xl border border-slate-100 hover:border-slate-200 transition">
                         <div class="flex items-center justify-between mb-2">
                             <div class="flex items-center space-x-3">
