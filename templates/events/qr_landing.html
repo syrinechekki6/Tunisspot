@@ -1,0 +1,102 @@
+{% extends 'base.html' %}
+
+{% block title %}QR Billet {{ billet.numero_billet }} - {{ event.titre }} | TunisSpot{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto px-4 py-10 space-y-6">
+
+    <!-- STATUT CRYPTOGRAPHIQUE & ACTION PDF IMMÉDIATE -->
+    <div class="bg-white rounded-3xl p-7 shadow-xl border border-slate-200 space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-100">
+            <div class="flex items-center space-x-3.5">
+                {% if not authentic or not event_integrity %}
+                <div class="w-14 h-14 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center text-2xl">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                </div>
+                <div>
+                    <span class="text-[10px] font-black uppercase tracking-widest text-rose-600">Alerte Sécurité</span>
+                    <h1 class="text-xl font-black text-rose-900">Signature ou Billet non conforme</h1>
+                </div>
+                {% elif billet.statut == 'UTILISE' %}
+                <div class="w-14 h-14 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center text-2xl">
+                    <i class="fa-solid fa-clock-rotate-left"></i>
+                </div>
+                <div>
+                    <span class="text-[10px] font-black uppercase tracking-widest text-amber-700">Billet déjà utilisé</span>
+                    <h1 class="text-xl font-black text-slate-900">Scanné le {{ billet.scanne_le|date:"d/m/Y à H:i" }}</h1>
+                </div>
+                {% else %}
+                <div class="w-14 h-14 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center text-2xl">
+                    <i class="fa-solid fa-circle-check"></i>
+                </div>
+                <div>
+                    <span class="text-[10px] font-black uppercase tracking-widest text-emerald-600">Authenticité Confirmée</span>
+                    <h1 class="text-xl font-black text-slate-900">Billet Officiel Valide</h1>
+                </div>
+                {% endif %}
+            </div>
+
+            <a href="{% url 'events:qr_landing' billet.token_qr %}?format=pdf"
+               class="px-5 py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:brightness-110 text-slate-950 text-xs font-black shadow-lg transition inline-flex items-center justify-center gap-2">
+                <i class="fa-solid fa-file-pdf text-base"></i>
+                <span>Ouvrir le PDF Complet de l'Événement</span>
+            </a>
+        </div>
+
+        <!-- DÉTAILS COMPLETS DE L'ÉVÉNEMENT & DU TITULAIRE -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+            <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
+                <span class="text-[10px] font-bold uppercase text-slate-400">Titulaire du billet</span>
+                <p class="text-lg font-black text-slate-900">{{ billet.nom_detenteur }}</p>
+                <p class="font-mono text-slate-500">{{ billet.numero_billet }} • Sceau {{ billet.sceau_court }}</p>
+            </div>
+            <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
+                <span class="text-[10px] font-bold uppercase text-slate-400">Événement</span>
+                <p class="text-base font-black text-slate-900">{{ event.titre }}</p>
+                <p class="text-slate-600"><i class="fa-solid fa-location-dot text-teal-600 mr-1"></i> {{ event.lieu.nom }} — {{ event.date_debut|date:"d/m/Y H:i" }}</p>
+            </div>
+        </div>
+
+        <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs space-y-2">
+            <p class="font-black text-slate-800 uppercase text-[10px] tracking-wider">Détails & Programme</p>
+            <p class="text-slate-600 leading-relaxed whitespace-pre-line">{{ event.description }}</p>
+            {% if event.programme_details %}
+            <p class="text-slate-500 pt-2 border-t border-slate-200 whitespace-pre-line">{{ event.programme_details }}</p>
+            {% endif %}
+        </div>
+
+        {% if event.est_signe %}
+        <div class="p-4 rounded-2xl bg-amber-50/60 border border-amber-200 flex items-center justify-between gap-4">
+            <div>
+                <span class="block text-[10px] font-black uppercase text-amber-800">Signature officielle apposée par l'organisateur</span>
+                <span class="text-xs font-bold text-slate-800">{{ event.signature_nom }}</span>
+            </div>
+            <img src="{{ event.signature_organisateur }}" alt="Signature organisateur" class="h-14 object-contain bg-white px-3 py-1 rounded-xl border border-amber-200">
+        </div>
+        {% endif %}
+
+        <!-- PANNEAU ORGANISATEUR : VALIDATION D'ENTRÉE (CHECK-IN) -->
+        {% if is_organizer %}
+        <div class="p-5 rounded-2xl bg-slate-900 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+                <span class="text-[10px] font-black uppercase tracking-widest text-teal-400">Mode Guichet Organisateur</span>
+                <p class="text-sm font-bold mt-0.5">Contrôle d'accès à l'entrée de l'événement</p>
+            </div>
+            {% if billet.statut == 'VALIDE' and authentic %}
+            <form method="POST">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="checkin">
+                <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs shadow transition">
+                    <i class="fa-solid fa-door-open mr-1"></i> Valider l'entrée maintenant
+                </button>
+            </form>
+            {% else %}
+            <span class="px-4 py-2 rounded-xl bg-white/10 text-amber-300 text-xs font-bold">
+                Statut : {{ billet.get_statut_display }}
+            </span>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

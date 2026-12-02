@@ -3,22 +3,61 @@
 {% block title %}{{ title }} - TunisSpot{% endblock %}
 
 {% block content %}
-<div class="max-w-xl mx-auto px-4 py-12">
-    <div class="bg-white rounded-3xl p-8 shadow-sm border border-slate-200">
-        <h1 class="text-xl font-black text-slate-900 mb-1">{{ title }}</h1>
-        <p class="text-xs text-slate-500 mb-6">Ajoutez un concert, exposition ou festival à l'agenda urbain.</p>
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+    <div class="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+            <span class="inline-flex items-center px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-[11px] font-bold uppercase tracking-wider mb-2">
+                <i class="fa-solid fa-signature mr-1.5"></i> Studio Billetterie & Signature Officielle
+            </span>
+            <h1 class="text-2xl sm:text-3xl font-black text-slate-900">{{ title }}</h1>
+            <p class="text-xs sm:text-sm text-slate-500 mt-1">
+                Remplissez les informations de votre événement et choisissez le design de vos billets. Au clic sur <strong>Publier</strong>, une fenêtre blanche s'ouvrira pour apposer votre signature à la souris.
+            </p>
+        </div>
+        <a href="{% url 'events:event_list' %}" class="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-600 self-start">
+            <i class="fa-solid fa-arrow-left mr-1"></i> Retour à l'agenda
+        </a>
+    </div>
 
-        <form method="POST" class="space-y-4">
-            {% csrf_token %}
-            <div>
-                <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Lieu / Établissement hôte *</label>
-                {{ form.lieu }}
+    {% if form.errors %}
+    <div class="mb-6 p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs space-y-1">
+        <p class="font-black uppercase tracking-wider"><i class="fa-solid fa-triangle-exclamation mr-1"></i> Merci de corriger les points suivants :</p>
+        {% for field, errors in form.errors.items %}
+            {% for err in errors %}
+                <p>• <strong>{{ field }}</strong> : {{ err }}</p>
+            {% endfor %}
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <form method="POST" id="eventPublishForm" class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        {% csrf_token %}
+        {{ form.signature_organisateur }}
+
+        <!-- COLONNE GAUCHE : INFORMATIONS DE L'ÉVÉNEMENT -->
+        <div class="lg:col-span-7 bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-slate-200 space-y-5">
+            <div class="flex items-center space-x-2 pb-3 border-b border-slate-100">
+                <span class="w-7 h-7 rounded-full bg-slate-900 text-white text-xs font-black flex items-center justify-center">1</span>
+                <h2 class="text-base font-black text-slate-900">Détails de l'événement & Design du Billet</h2>
             </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Lieu / Établissement hôte *</label>
+                    {{ form.lieu }}
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Catégorie</label>
+                    {{ form.categorie }}
+                </div>
+            </div>
+
             <div>
                 <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Titre de l'événement *</label>
                 {{ form.titre }}
             </div>
-            <div class="grid grid-cols-2 gap-4">
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                     <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Date & Heure Début *</label>
                     {{ form.date_debut }}
@@ -28,35 +67,383 @@
                     {{ form.date_fin }}
                 </div>
             </div>
-            <div class="grid grid-cols-2 gap-4">
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Catégorie</label>
-                    {{ form.categorie }}
-                </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
                     <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Tarif (DT - 0 si gratuit)</label>
                     {{ form.prix }}
                 </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Capacité (places)</label>
+                    {{ form.capacite_max }}
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Design unique du billet</label>
+                    {{ form.theme_billet }}
+                </div>
             </div>
+
             <div>
                 <label class="block text-xs font-bold text-slate-700 uppercase mb-1">URL Image de l'affiche</label>
                 {{ form.image }}
             </div>
+
             <div>
-                <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Description</label>
+                <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Description complète *</label>
                 {{ form.description }}
             </div>
+
+            <div>
+                <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Programme détaillé & Conditions d'accès (imprimés dans le PDF)</label>
+                {{ form.programme_details }}
+            </div>
+
             <div class="flex items-center space-x-3 p-3.5 bg-rose-50 rounded-2xl border border-rose-200">
                 {{ form.est_populaire }}
                 <label for="{{ form.est_populaire.id_for_label }}" class="text-xs font-bold text-slate-800 cursor-pointer select-none">
                     Mettre en avant cet événement sur TunisSpot
                 </label>
             </div>
-            <div class="flex items-center justify-end space-x-3 pt-6 border-t border-slate-100">
-                <a href="{% url 'events:event_list' %}" class="px-5 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-600">Annuler</a>
-                <button type="submit" class="px-6 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold shadow">Enregistrer</button>
+        </div>
+
+        <!-- COLONNE DROITE : APERÇU LIVE DU BILLET + BOUTON PUBLIER (QUI OUVRE LA FENÊTRE BLANCHE DE SIGNATURE) -->
+        <div class="lg:col-span-5 space-y-6 lg:sticky lg:top-24">
+            <div class="bg-slate-900 rounded-3xl p-6 text-white shadow-xl border border-slate-800 space-y-4">
+                <div class="flex items-center justify-between text-[10px] uppercase tracking-widest text-slate-400 font-bold">
+                    <span><i class="fa-solid fa-eye text-amber-400 mr-1"></i> Aperçu en direct du billet généré</span>
+                    <span id="previewThemeLabel" class="text-amber-400">Royal Medina Gold</span>
+                </div>
+
+                <div id="liveTicketCard" class="rounded-2xl overflow-hidden border-2 border-amber-400/70 bg-white text-slate-900 shadow-lg transition-all">
+                    <div id="liveTicketHeader" class="px-4 py-3.5 bg-slate-900 text-white border-b-2 border-amber-400">
+                        <div class="flex items-center justify-between text-[9px] font-bold tracking-wider uppercase text-amber-300">
+                            <span>TUNISSPOT • BILLET CERTIFIÉ</span>
+                            <span id="previewPrice">GRATUIT</span>
+                        </div>
+                        <h3 id="previewTitle" class="text-sm font-black mt-1 truncate">Titre de votre événement</h3>
+                    </div>
+
+                    <div class="p-4 space-y-3">
+                        <div class="px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between">
+                            <div>
+                                <span class="block text-[8px] font-bold uppercase text-amber-700">Titulaire (personnalisé par réservation)</span>
+                                <span class="text-xs font-black text-slate-900">NOM DU PARTICIPANT</span>
+                            </div>
+                            <span class="font-mono text-[10px] font-bold text-slate-500">TS-2026-XXXX</span>
+                        </div>
+
+                        <div class="border-t border-dashed border-slate-300 pt-2.5 flex items-center justify-between gap-3">
+                            <div class="flex-1 bg-slate-50 rounded-xl p-2 border border-slate-200 min-h-[58px] flex flex-col justify-between">
+                                <span class="text-[8px] font-bold uppercase text-slate-400">Signature organisateur</span>
+                                <img id="liveSigImg" src="" alt="" class="hidden h-9 object-contain object-left my-0.5">
+                                <span id="liveSigEmpty" class="text-[10px] italic text-slate-400">Demandée au clic sur Publier</span>
+                                <span id="liveSigName" class="text-[9px] font-bold text-slate-700 truncate"></span>
+                            </div>
+                            <div class="w-14 h-14 rounded-xl bg-slate-100 border border-slate-200 flex flex-col items-center justify-center text-slate-500 flex-shrink-0">
+                                <i class="fa-solid fa-qrcode text-2xl text-slate-800"></i>
+                                <span class="text-[7px] font-bold mt-0.5">PDF + CHECK</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="p-3.5 rounded-2xl bg-white/5 border border-white/10 text-xs text-slate-300 flex items-center space-x-3">
+                    <i class="fa-solid fa-pen-nib text-amber-400 text-lg"></i>
+                    <span>En cliquant sur <strong>Publier</strong>, un espace blanc s'ouvrira pour tracer votre signature avec la souris. Elle sera incrustée sur tous les billets.</span>
+                </div>
+
+                <button type="button" id="openSigModalBtn"
+                        class="w-full py-4 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 hover:brightness-110 text-white font-black text-sm shadow-lg transition flex items-center justify-center space-x-2">
+                    <i class="fa-solid fa-stamp"></i>
+                    <span>{% if is_edit %}Signer & Mettre à jour l'événement{% else %}Publier l'événement & Signer →{% endif %}</span>
+                </button>
             </div>
-        </form>
-    </div>
+        </div>
+
+        <!-- FENÊTRE POP-UP BLANCHE DE SIGNATURE À LA SOURIS -->
+        <div id="signatureModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
+            <div class="bg-white rounded-3xl max-w-xl w-full p-6 sm:p-8 shadow-2xl border-2 border-amber-400 space-y-5 animate-[fadeIn_0.18s_ease-out]">
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-black uppercase tracking-wider mb-1">
+                            <i class="fa-solid fa-signature mr-1"></i> Certification Obligatoire avant Publication
+                        </span>
+                        <h2 class="text-xl font-black text-slate-900">Signez avec votre souris</h2>
+                        <p class="text-xs text-slate-500 mt-0.5">
+                            Cette signature apparaîtra automatiquement sur <strong>tous les billets PDF</strong> de cet événement.
+                        </p>
+                    </div>
+                    <button type="button" id="closeSigModalBtn" class="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center transition">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Nom du signataire affiché sous la signature</label>
+                    {{ form.signature_nom }}
+                </div>
+
+                <!-- LA PARTIE BLANCHE POUR SIGNER -->
+                <div class="relative rounded-2xl border-2 border-dashed border-slate-300 bg-white shadow-inner overflow-hidden">
+                    <div class="px-3.5 py-2 bg-slate-50 border-b border-slate-200 flex items-center justify-between text-[11px]">
+                        <span class="font-bold text-slate-700">
+                            <i class="fa-solid fa-pen-nib text-amber-600 mr-1"></i> Espace blanc de signature
+                        </span>
+                        <div class="flex items-center space-x-2">
+                            <span class="text-[10px] text-slate-400">Encre :</span>
+                            <button type="button" data-ink="#0f172a" class="ink-btn w-4 h-4 rounded-full bg-slate-900 ring-2 ring-offset-1 ring-slate-900" title="Encre Noire"></button>
+                            <button type="button" data-ink="#1d4ed8" class="ink-btn w-4 h-4 rounded-full bg-blue-700" title="Encre Bleue Officielle"></button>
+                            <button type="button" data-ink="#92400e" class="ink-btn w-4 h-4 rounded-full bg-amber-800" title="Encre Or/Bronze"></button>
+                        </div>
+                    </div>
+
+                    <div class="relative bg-white" style="height: 220px;">
+                        <div id="sigPlaceholder" class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-slate-300 select-none">
+                            <i class="fa-solid fa-signature text-4xl mb-1.5"></i>
+                            <span class="text-xs font-semibold">Tracez votre signature ici avec la souris</span>
+                        </div>
+                        <div class="pointer-events-none absolute left-8 right-8 bottom-7 border-b border-slate-200"></div>
+                        <canvas id="signatureCanvas" class="w-full h-full cursor-crosshair block touch-none"></canvas>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center space-x-2">
+                        <button type="button" id="clearSigBtn" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
+                            <i class="fa-solid fa-eraser mr-1"></i> Effacer
+                        </button>
+                        {% if saved_signature %}
+                        <button type="button" id="reuseSigBtn" class="px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold transition">
+                            <i class="fa-solid fa-wand-magic-sparkles mr-1"></i> Réutiliser ma signature
+                        </button>
+                        {% endif %}
+                    </div>
+                    <span id="sigStatusBadge" class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold">
+                        En attente de signature
+                    </span>
+                </div>
+
+                <p id="sigErrorMsg" class="hidden text-xs font-bold text-rose-600 bg-rose-50 px-3.5 py-2.5 rounded-xl border border-rose-200">
+                    <i class="fa-solid fa-circle-exclamation mr-1"></i> Veuillez tracer votre signature sur la zone blanche ci-dessus avant de confirmer la publication.
+                </p>
+
+                <div class="flex items-center justify-end space-x-3 pt-3 border-t border-slate-100">
+                    <button type="button" id="cancelSigModalBtn" class="px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50">
+                        Modifier l'événement
+                    </button>
+                    <button type="button" id="confirmPublishBtn" class="px-6 py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:brightness-110 text-white text-xs font-black shadow-lg transition inline-flex items-center gap-2">
+                        <i class="fa-solid fa-check-double"></i>
+                        <span>Valider ma signature & Publier</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </form>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    const form = document.getElementById('eventPublishForm');
+    const modal = document.getElementById('signatureModal');
+    const canvas = document.getElementById('signatureCanvas');
+    const ctx = canvas.getContext('2d');
+    const hiddenInput = document.getElementById('id_signature_organisateur');
+    const placeholder = document.getElementById('sigPlaceholder');
+    const statusBadge = document.getElementById('sigStatusBadge');
+    const sigErrorMsg = document.getElementById('sigErrorMsg');
+    const liveSigImg = document.getElementById('liveSigImg');
+    const liveSigEmpty = document.getElementById('liveSigEmpty');
+
+    let drawing = false;
+    let hasStroke = false;
+    let inkColor = '#0f172a';
+    let lastX = 0, lastY = 0;
+
+    function resizeCanvas() {
+        const rect = canvas.parentElement.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const prevData = hasStroke ? canvas.toDataURL('image/png') : (hiddenInput.value || null);
+        canvas.width = Math.floor(rect.width);
+        canvas.height = Math.floor(rect.height);
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = 3.0;
+        ctx.strokeStyle = inkColor;
+        if (prevData && prevData.startsWith('data:image/')) {
+            const img = new Image();
+            img.onload = () => ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            img.src = prevData;
+        }
+    }
+
+    function getPos(e) {
+        const rect = canvas.getBoundingClientRect();
+        return {
+            x: (e.clientX - rect.left) * (canvas.width / rect.width),
+            y: (e.clientY - rect.top) * (canvas.height / rect.height)
+        };
+    }
+
+    function syncSignature() {
+        if (!hasStroke) {
+            hiddenInput.value = '';
+            placeholder.classList.remove('hidden');
+            statusBadge.textContent = 'En attente de signature';
+            statusBadge.className = 'px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold';
+            liveSigImg.classList.add('hidden');
+            liveSigEmpty.classList.remove('hidden');
+            return;
+        }
+        const dataUrl = canvas.toDataURL('image/png');
+        hiddenInput.value = dataUrl;
+        placeholder.classList.add('hidden');
+        sigErrorMsg.classList.add('hidden');
+        statusBadge.textContent = 'Signature prête ✓';
+        statusBadge.className = 'px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold';
+        liveSigImg.src = dataUrl;
+        liveSigImg.classList.remove('hidden');
+        liveSigEmpty.classList.add('hidden');
+    }
+
+    function openModal() {
+        if (!form.reportValidity()) return;
+        modal.classList.remove('hidden');
+        requestAnimationFrame(() => {
+            resizeCanvas();
+            if (hiddenInput.value && hiddenInput.value.startsWith('data:image/')) {
+                loadSignatureDataUrl(hiddenInput.value);
+            }
+        });
+    }
+
+    function closeModal() {
+        modal.classList.add('hidden');
+    }
+
+    document.getElementById('openSigModalBtn')?.addEventListener('click', openModal);
+    document.getElementById('closeSigModalBtn')?.addEventListener('click', closeModal);
+    document.getElementById('cancelSigModalBtn')?.addEventListener('click', closeModal);
+
+    canvas.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        canvas.setPointerCapture(e.pointerId);
+        drawing = true;
+        const pos = getPos(e);
+        lastX = pos.x;
+        lastY = pos.y;
+        ctx.strokeStyle = inkColor;
+        ctx.beginPath();
+        ctx.arc(pos.x, pos.y, 1.4, 0, Math.PI * 2);
+        ctx.fillStyle = inkColor;
+        ctx.fill();
+        hasStroke = true;
+        syncSignature();
+    });
+
+    canvas.addEventListener('pointermove', (e) => {
+        if (!drawing) return;
+        const pos = getPos(e);
+        ctx.strokeStyle = inkColor;
+        ctx.lineWidth = 3.0;
+        ctx.beginPath();
+        ctx.moveTo(lastX, lastY);
+        ctx.lineTo(pos.x, pos.y);
+        ctx.stroke();
+        lastX = pos.x;
+        lastY = pos.y;
+        hasStroke = true;
+    });
+
+    function stopDrawing() {
+        if (!drawing) return;
+        drawing = false;
+        syncSignature();
+    }
+    canvas.addEventListener('pointerup', stopDrawing);
+    canvas.addEventListener('pointercancel', stopDrawing);
+
+    document.getElementById('clearSigBtn')?.addEventListener('click', () => {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        hasStroke = false;
+        syncSignature();
+    });
+
+    document.querySelectorAll('.ink-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            inkColor = btn.dataset.ink;
+            document.querySelectorAll('.ink-btn').forEach(b => b.classList.remove('ring-2', 'ring-offset-1', 'ring-slate-900'));
+            btn.classList.add('ring-2', 'ring-offset-1', 'ring-slate-900');
+        });
+    });
+
+    function loadSignatureDataUrl(dataUrl) {
+        if (!dataUrl || !dataUrl.startsWith('data:image/')) return;
+        const img = new Image();
+        img.onload = () => {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            hasStroke = true;
+            syncSignature();
+        };
+        img.src = dataUrl;
+    }
+
+    const savedSig = "{{ saved_signature|default:''|escapejs }}";
+    document.getElementById('reuseSigBtn')?.addEventListener('click', () => {
+        loadSignatureDataUrl(savedSig);
+    });
+
+    document.getElementById('confirmPublishBtn')?.addEventListener('click', () => {
+        if (!hasStroke || !hiddenInput.value.startsWith('data:image/png;base64,')) {
+            sigErrorMsg.classList.remove('hidden');
+            return;
+        }
+        form.submit();
+    });
+
+    window.addEventListener('resize', () => {
+        if (!modal.classList.contains('hidden')) resizeCanvas();
+    });
+
+    if (hiddenInput.value && hiddenInput.value.startsWith('data:image/')) {
+        liveSigImg.src = hiddenInput.value;
+        liveSigImg.classList.remove('hidden');
+        liveSigEmpty.classList.add('hidden');
+        hasStroke = true;
+    }
+
+    const themes = {
+        'ROYAL_GOLD': { label: 'Royal Medina Gold', header: '#0f172a', border: '#d4af37' },
+        'CARTHAGE_NIGHT': { label: 'Nuit Étoilée Carthage', header: '#082f49', border: '#0d9488' },
+        'MEDINA_TERRACOTTA': { label: 'Médina Heritage', header: '#450a0a', border: '#ea580c' },
+        'SUNSET_FESTIVAL': { label: 'Sunset Rooftop', header: '#2e1065', border: '#e11d48' }
+    };
+
+    function updatePreview() {
+        const titreEl = document.getElementById('id_titre');
+        const prixEl = document.getElementById('id_prix');
+        const themeEl = document.getElementById('id_theme_billet');
+        const sigNameEl = document.getElementById('id_signature_nom');
+
+        document.getElementById('previewTitle').textContent = (titreEl?.value || '').trim() || 'Titre de votre événement';
+        const p = parseFloat(prixEl?.value || '0');
+        document.getElementById('previewPrice').textContent = (!p || p === 0) ? 'GRATUIT' : `${p} DT`;
+        document.getElementById('liveSigName').textContent = sigNameEl?.value || '';
+
+        const t = themes[themeEl?.value] || themes['ROYAL_GOLD'];
+        document.getElementById('previewThemeLabel').textContent = t.label;
+        document.getElementById('liveTicketHeader').style.backgroundColor = t.header;
+        document.getElementById('liveTicketHeader').style.borderBottomColor = t.border;
+        document.getElementById('liveTicketCard').style.borderColor = t.border;
+    }
+
+    ['id_titre', 'id_prix', 'id_theme_billet', 'id_signature_nom'].forEach(id => {
+        document.getElementById(id)?.addEventListener('input', updatePreview);
+        document.getElementById(id)?.addEventListener('change', updatePreview);
+    });
+    updatePreview();
+})();
+</script>
 {% endblock %}

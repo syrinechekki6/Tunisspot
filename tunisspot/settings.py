@@ -3,6 +3,15 @@ from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+# Chargement automatique du fichier .env s'il existe (pour SMTP Gmail / SMS Twilio)
+_env_path = BASE_DIR / '.env'
+if _env_path.exists():
+    for _line in _env_path.read_text(encoding='utf-8').splitlines():
+        _line = _line.strip()
+        if _line and not _line.startswith('#') and '=' in _line:
+            _k, _v = _line.split('=', 1)
+            os.environ.setdefault(_k.strip(), _v.strip().strip('"').strip("'"))
+
 SECRET_KEY = 'django-insecure-tunisspot-super-secret-key-wintokhrej-style-2026'
 
 DEBUG = True
@@ -108,3 +117,24 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 LOGIN_URL = '/users/login/'
 LOGIN_REDIRECT_URL = '/'
 LOGOUT_REDIRECT_URL = '/'
+
+# =====================================================================
+# CONFIGURATION EMAIL (SMTP RÉEL SI CONFIGURÉ, SINON FICHIERS LOCAUX)
+# =====================================================================
+EMAIL_HOST_USER_ENV = os.environ.get('EMAIL_HOST_USER', '')
+EMAIL_HOST_PASSWORD_ENV = os.environ.get('EMAIL_HOST_PASSWORD', '')
+
+if EMAIL_HOST_USER_ENV and EMAIL_HOST_PASSWORD_ENV:
+    EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+    EMAIL_HOST = os.environ.get('EMAIL_HOST', 'smtp.gmail.com')
+    EMAIL_PORT = int(os.environ.get('EMAIL_PORT', 587))
+    EMAIL_USE_TLS = True
+    EMAIL_HOST_USER = EMAIL_HOST_USER_ENV
+    EMAIL_HOST_PASSWORD = EMAIL_HOST_PASSWORD_ENV
+    DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', EMAIL_HOST_USER_ENV)
+    EMAIL_IS_REAL_SMTP = True
+else:
+    EMAIL_BACKEND = 'django.core.mail.backends.filebased.EmailBackend'
+    EMAIL_FILE_PATH = BASE_DIR / 'media' / 'sent_emails'
+    DEFAULT_FROM_EMAIL = 'billetterie@tunisspot.tn'
+    EMAIL_IS_REAL_SMTP = False
