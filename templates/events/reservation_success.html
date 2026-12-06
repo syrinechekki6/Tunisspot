@@ -35,7 +35,7 @@
             <h1 class="text-2xl sm:text-3xl font-black">Félicitations {{ reservation.nom_complet }} !</h1>
             <p class="text-xs sm:text-sm text-emerald-50/90">
                 Vos <strong>{{ billets_data|length }}</strong> billet(s) officiel(s) pour <strong>{{ event.titre }}</strong> ont été émis et envoyés à <strong>{{ reservation.email }}</strong>
-                {% if not email_is_real %}<span class="text-amber-300">(copie sauvegardée dans <code>media/sent_emails/</code>)</span>{% endif %}.
+                {% if not email_is_real %}<span class="text-amber-300">(copie sauvegardée dans <code>sent_emails/</code>)</span>{% endif %}.
             </p>
         </div>
 

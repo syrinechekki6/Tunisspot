@@ -1,5 +1,6 @@
 from django import forms
 from .models import Lieu, Plat, Avis, Photo, Revendication, Signalement
+from .services import detecter_mots_hostiles, find_duplicate_lieux
 
 class LieuForm(forms.ModelForm):
     image_principale = forms.CharField(
@@ -12,6 +13,23 @@ class LieuForm(forms.ModelForm):
         if not val or not val.strip():
             return 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=800&q=80'
         return val.strip()
+
+    def clean(self):
+        cleaned = super().clean()
+        if not self.instance.pk:
+            nom = cleaned.get('nom')
+            quartier = cleaned.get('quartier')
+            lat = cleaned.get('latitude')
+            lng = cleaned.get('longitude')
+            doublons = find_duplicate_lieux(nom, quartier=quartier, latitude=lat, longitude=lng)
+            if doublons:
+                doublon = doublons[0]
+                self.add_error(
+                    'nom',
+                    f"Doublon détecté : l'établissement « {doublon.nom} » existe déjà dans ce secteur. "
+                    f"Vous pouvez consulter ou revendiquer la fiche existante."
+                )
+        return cleaned
 
     class Meta:
         model = Lieu
@@ -52,6 +70,15 @@ class PlatForm(forms.ModelForm):
         }
 
 class PhotoForm(forms.ModelForm):
+    def clean_url(self):
+        url = (self.cleaned_data.get('url') or '').strip()
+        if not url.startswith(('http://', 'https://', '/')):
+            raise forms.ValidationError("Veuillez fournir une URL d'image valide (http://, https:// ou chemin local).")
+        return url
+
+    def clean_legende(self):
+        return (self.cleaned_data.get('legende') or '').strip()
+
     class Meta:
         model = Photo
         fields = ['url', 'legende']
@@ -61,6 +88,41 @@ class PhotoForm(forms.ModelForm):
         }
 
 class AvisForm(forms.ModelForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.hostile_words_detected = []
+
+    def clean_commentaire(self):
+        commentaire = self.cleaned_data.get('commentaire', '')
+        mots_detectes = detecter_mots_hostiles(commentaire)
+        if mots_detectes:
+            self.hostile_words_detected = mots_detectes
+            mots_affiches = ', '.join(f'« {mot} »' for mot in mots_detectes)
+            raise forms.ValidationError(
+                f"Votre commentaire contient un mot interdit ({mots_affiches}) qui ne respecte pas "
+                "la charte de bonne conduite de TunisSpot. Veuillez modifier votre commentaire et réessayer."
+            )
+        return commentaire
+
+    def clean(self):
+        cleaned = super().clean()
+        note = cleaned.get('note')
+        criteres = [
+            cleaned.get('note_qualite'),
+            cleaned.get('note_service'),
+            cleaned.get('note_prix'),
+            cleaned.get('note_ambiance'),
+        ]
+        if note is not None and all(c is not None for c in criteres):
+            moy = sum(criteres) / 4.0
+            if abs(note - moy) > 2.0:
+                self.add_error(
+                    'note',
+                    f"Incohérence de notation : votre note globale ({note}/5) s'écarte trop de la moyenne "
+                    f"de vos critères détaillés ({moy:.1f}/5)."
+                )
+        return cleaned
+
     class Meta:
         model = Avis
         fields = ['note', 'note_qualite', 'note_service', 'note_prix', 'note_ambiance', 'commentaire']

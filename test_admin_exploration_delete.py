@@ -2,6 +2,8 @@ import os
 import django
 
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'tunisspot.settings')
+os.environ['DJANGO_TEST'] = '1'  # ni Oracle ni tunnel public pendant les tests
+os.environ['EMAIL_HOST_USER'] = ''
 django.setup()
 
 from django.test import Client, TestCase

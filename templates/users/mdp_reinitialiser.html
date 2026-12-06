@@ -1,0 +1,38 @@
+{% extends 'base.html' %}
+
+{% block title %}Nouveau mot de passe - TunisSpot{% endblock %}
+
+{% block content %}
+<div class="min-h-[70vh] flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
+    <div class="max-w-md w-full bg-white rounded-3xl p-8 shadow-xl border border-slate-200">
+        <div class="text-center mb-6">
+            <div class="w-12 h-12 rounded-2xl bg-teal-600 text-white flex items-center justify-center mx-auto text-xl mb-3 shadow-md"><i class="fa-solid fa-lock"></i></div>
+            <h1 class="text-2xl font-black text-slate-900">{% if validlink %}Nouveau mot de passe{% else %}Lien non valable{% endif %}</h1>
+        </div>
+        {% if validlink %}
+        <form method="POST" class="space-y-4" data-chargement="Enregistrement…">{% csrf_token %}
+            <div>
+                <label for="{{ form.new_password1.id_for_label }}" class="block text-xs font-bold text-slate-700 uppercase mb-1">Nouveau mot de passe</label>
+                {{ form.new_password1 }}
+                {% for e in form.new_password1.errors %}<p class="text-[11px] text-rose-600 mt-1 font-semibold">{{ e }}</p>{% endfor %}
+            </div>
+            <div>
+                <label for="{{ form.new_password2.id_for_label }}" class="block text-xs font-bold text-slate-700 uppercase mb-1">Confirmer le mot de passe</label>
+                {{ form.new_password2 }}
+                {% for e in form.new_password2.errors %}<p class="text-[11px] text-rose-600 mt-1 font-semibold">{{ e }}</p>{% endfor %}
+            </div>
+            <p class="text-[11px] text-slate-500">8 caractères minimum, pas uniquement des chiffres, ni trop courant, ni proche de votre nom ou de votre email. Vos appareils connectés seront déconnectés.</p>
+            <button type="submit" class="w-full py-3 bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white font-bold text-sm rounded-xl shadow-lg transition">Enregistrer le mot de passe</button>
+        </form>
+        {% include 'partials/chargement.html' %}
+        {% else %}
+        <p class="text-sm text-slate-600 text-center mb-5">Ce lien de réinitialisation est incorrect, a expiré ou a déjà été utilisé.</p>
+        <a href="{% url 'users:mdp_oublie' %}" class="block w-full py-3 bg-teal-600 hover:bg-teal-700 text-white text-center font-bold text-sm rounded-xl shadow-lg transition">Demander un nouveau lien</a>
+        {% endif %}
+        <div class="mt-6 pt-6 border-t border-slate-100 text-center text-xs">
+            {% if user.is_authenticated %}<a href="{% url 'spots:home' %}" class="font-bold text-teal-600 hover:underline">Retour à l'accueil</a>
+            {% else %}<a href="{% url 'users:login' %}" class="font-bold text-teal-600 hover:underline"><i class="fa-solid fa-arrow-left mr-1"></i> Retour à la connexion</a>{% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,134 @@
+{% extends 'base.html' %}
+
+{% load l10n %}
+
+{% block title %}{{ cible.username }} - Gestion des Utilisateurs{% endblock %}
+
+{% block content %}
+<div class="bg-slate-900 text-white py-10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="flex items-center space-x-4">
+            {% if cible.avatar_display %}<img src="{{ cible.avatar_display }}" alt="" class="w-16 h-16 rounded-full object-cover ring-4 ring-indigo-500/40">
+            {% else %}<div class="w-16 h-16 rounded-full bg-slate-800 ring-4 ring-indigo-500/40 flex items-center justify-center text-2xl text-slate-300"><i class="fa-solid fa-user"></i></div>{% endif %}
+            <div>
+                <h1 class="text-2xl sm:text-3xl font-black">{{ cible.nom|default:cible.username }}</h1>
+                <p class="text-xs text-slate-400 mt-1">{{ cible.username }} · {{ cible.get_role_display }} · ID {{ cible.pk|unlocalize }}</p>
+                <div class="mt-2">{% include 'partials/badge_statut.html' with u=cible %}</div>
+            </div>
+        </div>
+        <div class="flex flex-wrap gap-2 text-xs font-bold">
+            {% if peut_exporter %}<a href="{% url 'dashboard:admin_user_pdf' cible.pk %}" class="px-4 py-2.5 bg-teal-600 hover:bg-teal-700 rounded-xl transition"><i class="fa-solid fa-file-pdf mr-1"></i> Exporter la fiche en PDF</a>{% endif %}
+            <a href="{% url 'dashboard:admin_users' %}" class="px-4 py-2.5 bg-white/10 hover:bg-white/20 rounded-xl transition"><i class="fa-solid fa-arrow-left mr-1"></i> Utilisateurs</a>
+        </div>
+    </div>
+</div>
+
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+    {% if cible.statut_compte == 'SUSPENDU' %}
+    <div class="bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl p-4 text-xs"><b>Compte suspendu {% if cible.suspension_fin %}jusqu'au {{ cible.suspension_fin|date:"d/m/Y H:i" }}{% else %}sans échéance{% endif %}.</b> Motif : {{ cible.suspension_motif }}</div>
+    {% endif %}
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-white rounded-3xl p-6 shadow-sm border border-slate-200">
+            <h2 class="font-black text-slate-900 mb-4">Compte</h2>
+            <dl class="grid grid-cols-[10rem_1fr] gap-y-2 text-xs text-slate-700">
+                <dt class="text-slate-400">Email</dt><dd class="break-all">{{ cible.email|default:"-" }} <span class="ml-1 px-2 py-0.5 rounded-full text-[10px] font-bold {% if cible.email_verifie %}bg-emerald-100 text-emerald-800{% else %}bg-amber-100 text-amber-800{% endif %}">{% if cible.email_verifie %}Vérifié{% else %}Non vérifié{% endif %}</span></dd>
+                <dt class="text-slate-400">Téléphone</dt><dd>{{ cible.telephone|default:"-" }}</dd>
+                <dt class="text-slate-400">Inscription</dt><dd>{{ cible.date_inscription|date:"d/m/Y H:i" }}</dd>
+                <dt class="text-slate-400">Dernière connexion</dt><dd>{{ cible.last_login|date:"d/m/Y H:i"|default:"Jamais" }}</dd>
+                <dt class="text-slate-400">Points</dt><dd>{{ cible.points }}</dd>
+                {% if voit_journal %}<dt class="text-slate-400">Sessions ouvertes</dt><dd>{{ nb_sessions }}</dd>{% endif %}
+            </dl>
+        </div>
+        <div class="bg-white rounded-3xl p-6 shadow-sm border border-slate-200">
+            <h2 class="font-black text-slate-900 mb-4">Statistiques d'activité</h2>
+            <dl class="grid grid-cols-[14rem_1fr] gap-y-2 text-xs text-slate-700">
+                {% for libelle, valeur in statistiques %}<dt class="text-slate-400">{{ libelle }}</dt><dd class="font-bold">{{ valeur }}</dd>{% endfor %}
+            </dl>
+        </div>
+    </div>
+
+    {% if voit_risque %}
+    <div class="bg-white rounded-3xl p-6 shadow-sm border border-slate-200">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+            <h2 class="font-black text-slate-900"><i class="fa-solid fa-robot text-indigo-500 mr-2"></i>Risque estimé par IA {% include 'partials/badge_risque.html' %}</h2>
+            <form method="POST" action="{% url 'dashboard:admin_risques_calculer' %}">{% csrf_token %}<input type="hidden" name="user_id" value="{{ cible.pk|unlocalize }}">
+                <button class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl">Relancer l'analyse</button>
+            </form>
+        </div>
+        {% if risque %}
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 text-xs">
+            <div>
+                <h3 class="font-bold text-slate-700 uppercase mb-2">Raisons</h3>
+                {% for f in risque.facteurs %}
+                <div class="mb-3">
+                    <div class="flex justify-between gap-3"><span>{{ f.libelle }} : <b>{{ f.valeur }}</b> <span class="text-slate-400">(normal jusqu'à {{ f.habituel }})</span></span><b>{{ f.part }} %</b></div>
+                    <div class="h-1.5 bg-slate-100 rounded-full mt-1"><div class="h-full bg-indigo-500 rounded-full" style="width: {{ f.part }}%"></div></div>
+                </div>
+                {% empty %}<p class="text-slate-500">Aucun signal inhabituel.</p>{% endfor %}
+            </div>
+            <div>
+                <h3 class="font-bold text-slate-700 uppercase mb-2">Vérifications recommandées</h3>
+                <ul class="list-disc pl-4 space-y-1.5 text-slate-600">{% for r in risque.recommandations %}<li>{{ r }}</li>{% endfor %}</ul>
+            </div>
+        </div>
+        <p class="text-[11px] text-slate-400 mt-4">Calculé le {{ risque.date_calcul|date:"d/m/Y H:i" }} en comparant {{ risque.taille_population }} comptes. Indication statistique, jamais une preuve : aucune sanction n'est automatique.{% if risque.taille_population < 200 %} Avec si peu de comptes, le score est seulement indicatif.{% endif %}</p>
+        {% else %}<p class="text-xs text-slate-500">Ce compte n'a pas encore été analysé.</p>{% endif %}
+    </div>
+    {% endif %}
+
+    {% if gerable and peut_suspendre %}
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 text-xs">
+        <div class="bg-white rounded-3xl p-6 shadow-sm border border-slate-200 space-y-4">
+            <h2 class="font-black text-slate-900 text-base">Statut du compte</h2>
+            {% if cible.statut_compte != 'ARCHIVE' %}
+            <form method="POST" action="{% url 'dashboard:admin_user_action' cible.pk %}" class="space-y-3">{% csrf_token %}
+                <label class="block font-bold text-slate-700">Motif de suspension<input name="motif" required maxlength="300" value="{{ cible.suspension_motif }}" class="mt-1 w-full px-3 py-2 font-normal bg-slate-50 border border-slate-200 rounded-xl"></label>
+                <label class="block font-bold text-slate-700">Fin (vide : sans échéance)<input type="datetime-local" name="fin" value="{{ cible.suspension_fin|date:'Y-m-d\TH:i' }}" class="mt-1 w-full px-3 py-2 font-normal bg-slate-50 border border-slate-200 rounded-xl"></label>
+                <button name="action" value="suspendre" class="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl">{% if cible.statut_compte == 'SUSPENDU' %}Modifier la suspension{% else %}Suspendre{% endif %}</button>
+            </form>
+            {% endif %}
+            <div class="flex flex-wrap gap-2 pt-2 border-t border-slate-100">
+                {% if cible.statut_compte == 'SUSPENDU' or cible.statut_compte == 'ARCHIVE' and est_admin %}
+                <form method="POST" action="{% url 'dashboard:admin_user_action' cible.pk %}">{% csrf_token %}<button name="action" value="reactiver" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl">Réactiver</button></form>
+                {% endif %}
+                {% if est_admin and cible.statut_compte != 'ARCHIVE' %}
+                <form method="POST" action="{% url 'dashboard:admin_user_action' cible.pk %}" onsubmit="return confirm('Archiver ce compte ? Ses données seront conservées mais il ne pourra plus se connecter.')">{% csrf_token %}<button name="action" value="archiver" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold rounded-xl">Archiver</button></form>
+                {% endif %}
+                {% if est_admin and cible.statut_compte == 'ARCHIVE' %}
+                <a href="{% url 'dashboard:admin_user_delete' cible.pk %}" class="px-4 py-2 bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold rounded-xl">Supprimer définitivement</a>
+                {% endif %}
+            </div>
+        </div>
+
+        {% if est_admin %}
+        <div class="bg-white rounded-3xl p-6 shadow-sm border border-slate-200 space-y-5">
+            <h2 class="font-black text-slate-900 text-base">Rôle et permissions</h2>
+            {% if not cible.is_superuser %}
+            <form method="POST" action="{% url 'dashboard:admin_user_action' cible.pk %}" class="flex gap-2">{% csrf_token %}
+                <input type="hidden" name="action" value="role">
+                <select name="role" aria-label="Rôle" class="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl">{% for code, libelle in roles_attribuables %}<option value="{{ code }}" {% if code == cible.role %}selected{% endif %}>{{ libelle }}</option>{% endfor %}</select>
+                <button class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl">Changer le rôle</button>
+            </form>
+            {% endif %}
+            {% if permissions_delegables %}
+            <form method="POST" action="{% url 'dashboard:admin_user_permissions' cible.pk %}" class="space-y-2">{% csrf_token %}
+                {% for code, nom, accordee in permissions_delegables %}<label class="flex items-center gap-2 text-slate-700"><input type="checkbox" name="permissions" value="{{ code }}" {% if accordee %}checked{% endif %}> {{ nom }}</label>{% endfor %}
+                <button class="px-4 py-2 bg-slate-900 hover:bg-indigo-700 text-white font-bold rounded-xl">Enregistrer les permissions</button>
+            </form>
+            {% else %}<p class="text-slate-500">Des permissions d'administration peuvent être déléguées aux comptes ayant le rôle Modérateur.</p>{% endif %}
+        </div>
+        {% endif %}
+    </div>
+    {% elif not gerable %}
+    <p class="text-xs text-slate-500 italic">Compte protégé : vous ne pouvez pas modifier son statut ni son rôle.</p>
+    {% endif %}
+
+    {% if voit_journal %}
+    <div class="bg-white rounded-3xl shadow-sm border border-slate-200 overflow-hidden">
+        <h2 class="font-black text-slate-900 p-6 pb-4">Historique d'activité</h2>
+        {% include 'partials/tableau_journal.html' %}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

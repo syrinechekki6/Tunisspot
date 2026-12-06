@@ -1,6 +1,7 @@
 import re
 from django import forms
 from .models import Evenement, OffrePromotion, ReservationBillet
+from .services import find_overlapping_events
 
 
 class EvenementForm(forms.ModelForm):
@@ -76,8 +77,17 @@ class EvenementForm(forms.ModelForm):
         cleaned = super().clean()
         d1 = cleaned.get('date_debut')
         d2 = cleaned.get('date_fin')
+        lieu = cleaned.get('lieu')
         if d1 and d2 and d2 <= d1:
             self.add_error('date_fin', "La date de fin doit être postérieure à la date de début.")
+        elif lieu and d1 and d2:
+            conflits = find_overlapping_events(lieu, d1, d2, exclude_pk=self.instance.pk)
+            if conflits.exists():
+                premier = conflits.first()
+                self.add_error(
+                    'date_debut',
+                    f"Conflit d'horaire : l'événement « {premier.titre} » occupe déjà ce lieu sur ce créneau."
+                )
         return cleaned
 
 
@@ -172,6 +182,37 @@ class OffrePromotionForm(forms.ModelForm):
             'titre': forms.TextInput(attrs={'class': 'w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl'}),
             'description': forms.Textarea(attrs={'class': 'w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl', 'rows': 3}),
             'code_promo': forms.TextInput(attrs={'class': 'w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl', 'placeholder': 'Ex: TUNISSPOT10'}),
-            'reduction_pourcentage': forms.NumberInput(attrs={'class': 'w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl', 'min': '1', 'max': '100'}),
+            'reduction_pourcentage': forms.NumberInput(attrs={'class': 'w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl', 'min': '5', 'max': '90'}),
             'est_active': forms.CheckboxInput(attrs={'class': 'w-4 h-4 text-amber-500 rounded border-slate-300 focus:ring-amber-400'}),
         }
+
+    def clean_code_promo(self):
+        code = (self.cleaned_data.get('code_promo') or '').strip().upper()
+        return code or None
+
+    def clean_reduction_pourcentage(self):
+        val = self.cleaned_data.get('reduction_pourcentage')
+        if val is None or val < 5 or val > 90:
+            raise forms.ValidationError("La réduction doit être comprise entre 5% et 90%.")
+        return val
+
+    def clean(self):
+        cleaned = super().clean()
+        d1 = cleaned.get('date_debut')
+        d2 = cleaned.get('date_fin')
+        lieu = cleaned.get('lieu')
+        code = cleaned.get('code_promo')
+        est_active = cleaned.get('est_active')
+        if d1 and d2 and d2 < d1:
+            self.add_error('date_fin', "La date de fin de l'offre ne peut pas être antérieure à la date de début.")
+        if code and lieu and est_active:
+            dup_qs = OffrePromotion.objects.filter(
+                lieu=lieu,
+                code_promo__iexact=code,
+                est_active=True,
+            )
+            if self.instance.pk:
+                dup_qs = dup_qs.exclude(pk=self.instance.pk)
+            if dup_qs.exists():
+                self.add_error('code_promo', f"Un code promo actif « {code} » existe déjà pour cet établissement.")
+        return cleaned

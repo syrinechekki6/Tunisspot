@@ -113,15 +113,13 @@
                         <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i> Prévisualiser
                     </a>
                     <div class="flex items-center space-x-1.5">
-                        <a href="{% url 'dashboard:admin_valider_lieu' lieu.id 'refuser' %}" 
-                           onclick="return confirm('Refuser et supprimer définitivement ce lieu ?')"
+                        <form method="POST" action="{% url 'dashboard:admin_valider_lieu' lieu.id 'refuser' %}" class="inline-flex">{% csrf_token %}<button type="submit" onclick="return confirm('Refuser et supprimer définitivement ce lieu ?')"
                            class="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold rounded-xl transition flex items-center gap-1">
                             <i class="fa-solid fa-xmark text-[10px]"></i> Refuser
-                        </a>
-                        <a href="{% url 'dashboard:admin_valider_lieu' lieu.id 'accepter' %}" 
-                           class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow transition flex items-center gap-1">
+                        </button></form>
+                        <form method="POST" action="{% url 'dashboard:admin_valider_lieu' lieu.id 'accepter' %}" class="inline-flex">{% csrf_token %}<button type="submit" class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow transition flex items-center gap-1">
                             <i class="fa-solid fa-check text-[10px]"></i> Accepter
-                        </a>
+                        </button></form>
                     </div>
                 </div>
             </div>
@@ -155,12 +153,12 @@
                         </div>
                     </div>
                     <div class="mt-3 flex items-center justify-end space-x-2 pt-2 border-t border-amber-200/60">
-                        <a href="{% url 'dashboard:traiter_revendication' rev.id 'rejeter' %}" class="px-3 py-1.5 bg-slate-200 hover:bg-rose-100 hover:text-rose-700 text-slate-700 text-xs font-bold rounded-lg transition">
+                        <form method="POST" action="{% url 'dashboard:traiter_revendication' rev.id 'rejeter' %}" class="inline-flex">{% csrf_token %}<button type="submit" class="px-3 py-1.5 bg-slate-200 hover:bg-rose-100 hover:text-rose-700 text-slate-700 text-xs font-bold rounded-lg transition">
                             Rejeter
-                        </a>
-                        <a href="{% url 'dashboard:traiter_revendication' rev.id 'valider' %}" class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg shadow transition">
+                        </button></form>
+                        <form method="POST" action="{% url 'dashboard:traiter_revendication' rev.id 'valider' %}" class="inline-flex">{% csrf_token %}<button type="submit" class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg shadow transition">
                             Approuver Propriétaire
-                        </a>
+                        </button></form>
                     </div>
                 </div>
                 {% empty %}
@@ -193,6 +191,57 @@
             </div>
         </div>
 
+    </div>
+
+    <!-- MODÉRATION AVIS EN QUARANTAINE -->
+    <div class="bg-white rounded-3xl p-6 shadow-sm border border-slate-200">
+        <div class="flex items-center justify-between pb-4 border-b border-slate-100 mb-4">
+            <h3 class="font-black text-slate-900 text-base flex items-center">
+                <i class="fa-solid fa-comment-dots text-amber-500 mr-2"></i> Avis en attente de modération ({{ avis_en_attente.count }})
+            </h3>
+        </div>
+        <div class="space-y-3">
+            {% for av in avis_en_attente %}
+            <div class="p-4 rounded-2xl border border-slate-200 bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="min-w-0">
+                    <p class="text-xs font-bold text-slate-900">{{ av.lieu.nom }} — {{ av.note }}/5 <span class="font-medium text-slate-500">par {{ av.user.username }} ({{ av.nombre_signalements }} signalement(s))</span></p>
+                    <p class="text-xs text-slate-600 mt-1">{{ av.commentaire|truncatechars:200 }}</p>
+                </div>
+                <div class="flex items-center justify-end gap-1.5 shrink-0">
+                    <form method="POST" action="{% url 'dashboard:moderer_avis' av.id 'rejeter' %}" class="inline-flex">{% csrf_token %}<button type="submit" class="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-bold rounded-lg">Rejeter</button></form>
+                    <form method="POST" action="{% url 'dashboard:moderer_avis' av.id 'approuver' %}" class="inline-flex">{% csrf_token %}<button type="submit" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold rounded-lg">Approuver</button></form>
+                </div>
+            </div>
+            {% empty %}
+            <p class="text-xs text-slate-400 text-center py-6">Aucun avis en attente.</p>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- MODÉRATION PHOTOS EN ATTENTE -->
+    <div class="bg-white rounded-3xl p-6 shadow-sm border border-slate-200">
+        <div class="flex items-center justify-between pb-4 border-b border-slate-100 mb-4">
+            <h3 class="font-black text-slate-900 text-base flex items-center">
+                <i class="fa-solid fa-camera text-teal-600 mr-2"></i> Photos en attente de modération ({{ photos_en_attente.count }})
+            </h3>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {% for ph in photos_en_attente %}
+            <div class="rounded-2xl border border-slate-200 overflow-hidden bg-slate-50 flex flex-col justify-between">
+                <img src="{{ ph.url }}" alt="{{ ph.lieu.nom }}" class="w-full h-36 object-cover">
+                <div class="p-3 space-y-2">
+                    <p class="text-xs font-bold text-slate-900 truncate">{{ ph.lieu.nom }}</p>
+                    <p class="text-[11px] text-slate-500">Par {{ ph.user.username|default:"Anonyme" }} ({{ ph.get_source_display }})</p>
+                    <div class="flex items-center justify-end gap-1.5 pt-1">
+                        <form method="POST" action="{% url 'dashboard:moderer_photo' ph.id 'rejeter' %}" class="inline-flex">{% csrf_token %}<button type="submit" class="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-bold rounded-lg">Rejeter</button></form>
+                        <form method="POST" action="{% url 'dashboard:moderer_photo' ph.id 'approuver' %}" class="inline-flex">{% csrf_token %}<button type="submit" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold rounded-lg">Approuver</button></form>
+                    </div>
+                </div>
+            </div>
+            {% empty %}
+            <p class="text-xs text-slate-400 col-span-full text-center py-4">Aucune photo en attente de modération.</p>
+            {% endfor %}
+        </div>
     </div>
 
     <!-- CATALOGUE DES LIEUX & ACTIONS DIRECTES -->

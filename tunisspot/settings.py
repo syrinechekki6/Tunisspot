@@ -3,6 +3,14 @@ from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+# Environnement de démonstration : données simulées dans une base séparée,
+# sans aucun effet externe (ni Oracle, ni email réel, ni tunnel public).
+MODE_DEMO = os.environ.get('TUNISSPOT_DEMO', '').lower() in ('true', '1', 'yes')
+if MODE_DEMO:
+    os.environ.update({
+        'ORACLE_SYNC_ENABLED': 'False', 'DISABLE_AUTO_TUNNEL': '1', 'EMAIL_HOST_USER': '', 'USE_ORACLE': 'False',
+    })
+
 # Chargement automatique du fichier .env s'il existe (pour SMTP Gmail / SMS Twilio)
 _env_path = BASE_DIR / '.env'
 if _env_path.exists():
@@ -12,7 +20,8 @@ if _env_path.exists():
             _k, _v = _line.split('=', 1)
             os.environ.setdefault(_k.strip(), _v.strip().strip('"').strip("'"))
 
-SECRET_KEY = 'django-insecure-tunisspot-super-secret-key-wintokhrej-style-2026'
+# Attention : changer cette clé invalide les sessions et les sceaux HMAC des billets déjà émis.
+SECRET_KEY = os.environ.get('SECRET_KEY') or 'django-insecure-tunisspot-super-secret-key-wintokhrej-style-2026'
 
 DEBUG = True
 
@@ -50,6 +59,7 @@ INSTALLED_APPS = [
 ]
 
 AUTH_USER_MODEL = 'users.Utilisateur'
+AUTHENTICATION_BACKENDS = ['users.backends.StatutCompteBackend']
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
@@ -58,6 +68,7 @@ MIDDLEWARE = [
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
+    'users.middleware.SuiviActiviteMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
 
@@ -102,17 +113,16 @@ else:
     DATABASES = {
         'default': {
             'ENGINE': 'django.db.backends.sqlite3',
-            'NAME': BASE_DIR / 'db.sqlite3',
+            'NAME': BASE_DIR / ('db_demo.sqlite3' if MODE_DEMO else 'db.sqlite3'),
         }
     }
 
 AUTH_PASSWORD_VALIDATORS = [
-    {
-        'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
-        'OPTIONS': {
-            'min_length': 4,
-        }
-    },
+    {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator',
+     'OPTIONS': {'user_attributes': ('username', 'nom', 'email')}},
+    {'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator', 'OPTIONS': {'min_length': 8}},
+    {'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator'},
+    {'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator'},
 ]
 
 LANGUAGE_CODE = 'fr-fr'
@@ -121,7 +131,7 @@ USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = '/static/'
-STATICFILES_DIRS = [BASE_DIR / 'static']
+STATICFILES_DIRS = [p for p in [BASE_DIR / 'static'] if p.exists()]
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 MEDIA_URL = '/media/'
@@ -134,22 +144,34 @@ LOGIN_REDIRECT_URL = '/'
 LOGOUT_REDIRECT_URL = '/'
 
 # =====================================================================
-# CONFIGURATION EMAIL (SMTP RÉEL SI CONFIGURÉ, SINON FICHIERS LOCAUX)
+# CONFIGURATION EMAIL : GMAIL SMTP (identifiants dans .env uniquement)
+# EMAIL_MODE=console affiche les emails dans le terminal, sans rien envoyer.
+# Sans identifiants, les emails sont enregistrés dans sent_emails/ (hors de media/, qui est public).
 # =====================================================================
-EMAIL_HOST_USER_ENV = os.environ.get('EMAIL_HOST_USER', '')
-EMAIL_HOST_PASSWORD_ENV = os.environ.get('EMAIL_HOST_PASSWORD', '')
+def _identifiant_email(nom):
+    """Valeur du .env, ou chaîne vide si elle est absente ou encore égale à l'exemple fourni."""
+    valeur = os.environ.get(nom, '').strip()
+    return '' if any(m in valeur for m in ('YOUR_', 'votre.email', 'xxxx')) else valeur
 
-if EMAIL_HOST_USER_ENV and EMAIL_HOST_PASSWORD_ENV:
+
+EMAIL_HOST = 'smtp.gmail.com'
+EMAIL_PORT = 587
+EMAIL_USE_TLS = True
+EMAIL_TIMEOUT = 15
+EMAIL_HOST_USER = _identifiant_email('EMAIL_HOST_USER')
+EMAIL_HOST_PASSWORD = _identifiant_email('EMAIL_HOST_PASSWORD').replace(' ', '')  # Google l'affiche avec des espaces
+EMAIL_IS_REAL_SMTP = False
+
+if os.environ.get('EMAIL_MODE', '').strip().lower() == 'console':
+    EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+elif EMAIL_HOST_USER and EMAIL_HOST_PASSWORD:
     EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
-    EMAIL_HOST = os.environ.get('EMAIL_HOST', 'smtp.gmail.com')
-    EMAIL_PORT = int(os.environ.get('EMAIL_PORT', 587))
-    EMAIL_USE_TLS = True
-    EMAIL_HOST_USER = EMAIL_HOST_USER_ENV
-    EMAIL_HOST_PASSWORD = EMAIL_HOST_PASSWORD_ENV
-    DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', EMAIL_HOST_USER_ENV)
     EMAIL_IS_REAL_SMTP = True
 else:
     EMAIL_BACKEND = 'django.core.mail.backends.filebased.EmailBackend'
-    EMAIL_FILE_PATH = BASE_DIR / 'media' / 'sent_emails'
-    DEFAULT_FROM_EMAIL = 'billetterie@tunisspot.tn'
-    EMAIL_IS_REAL_SMTP = False
+    EMAIL_FILE_PATH = BASE_DIR / 'sent_emails'
+DEFAULT_FROM_EMAIL = _identifiant_email('DEFAULT_FROM_EMAIL') or EMAIL_HOST_USER or 'noreply@tunisspot.tn'
+
+# Durée de validité des liens envoyés par email (en secondes)
+VERIFICATION_EMAIL_TIMEOUT = 24 * 3600
+PASSWORD_RESET_TIMEOUT = 3600

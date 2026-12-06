@@ -3,7 +3,7 @@ import io
 import json
 import logging
 import os
-import random
+import secrets
 import re
 import urllib.parse
 import urllib.request
@@ -641,7 +641,7 @@ def build_event_details_pdf(evenement, request=None, base_url='') -> bytes:
 # =============================================================================
 
 def generate_otp_code() -> str:
-    return f"{random.randint(100000, 999999)}"
+    return f"{secrets.randbelow(900000) + 100000}"
 
 
 def send_otp_email(reservation) -> dict:
@@ -741,3 +741,256 @@ def send_tickets_by_email(reservation, request=None) -> dict:
     except Exception as exc:
         logger.error("Erreur envoi Billet PDF par Email: %s", exc)
         return {'ok': False, 'error': str(exc)}
+
+
+# =============================================================================
+# MÉTIERS MODULE 6 : EXPIRATION OFFRES, CODE PROMO, CONFLITS, RAPPELS & STATS
+# =============================================================================
+
+def sync_expired_offres() -> int:
+    """Désactive automatiquement les offres dont la date de fin est dépassée."""
+    from .models import OffrePromotion
+
+    today = timezone.localdate()
+    return OffrePromotion.objects.filter(est_active=True, date_fin__lt=today).update(est_active=False)
+
+
+def find_overlapping_events(lieu, date_debut, date_fin, exclude_pk=None):
+    """Retourne les événements du même lieu dont le créneau horaire chevauche [date_debut, date_fin]."""
+    from .models import Evenement
+
+    if not lieu or not date_debut or not date_fin:
+        return Evenement.objects.none()
+    qs = Evenement.objects.filter(
+        lieu=lieu,
+        date_debut__lt=date_fin,
+        date_fin__gt=date_debut,
+    )
+    if exclude_pk:
+        qs = qs.exclude(pk=exclude_pk)
+    return qs
+
+
+def valider_et_appliquer_code_promo(lieu, code_promo: str, prix_unitaire: float, quantite: int = 1) -> dict:
+    """Valide un code promo actif sur un lieu et calcule le tarif remisé."""
+    from .models import OffrePromotion
+
+    code_norm = (code_promo or '').strip().upper()
+    prix_init = round(float(prix_unitaire or 0) * max(1, int(quantite or 1)), 2)
+    if not code_norm:
+        return {
+            'ok': False,
+            'offre': None,
+            'prix_initial': prix_init,
+            'prix_final': prix_init,
+            'economie': 0.0,
+            'reduction': 0,
+            'message': "Veuillez saisir un code promo.",
+        }
+
+    today = timezone.localdate()
+    offre = (
+        OffrePromotion.objects.filter(
+            lieu=lieu,
+            code_promo__iexact=code_norm,
+            est_active=True,
+            date_debut__lte=today,
+            date_fin__gte=today,
+        )
+        .order_by('-reduction_pourcentage')
+        .first()
+    )
+    if not offre:
+        return {
+            'ok': False,
+            'offre': None,
+            'prix_initial': prix_init,
+            'prix_final': prix_init,
+            'economie': 0.0,
+            'reduction': 0,
+            'message': f"Code promo « {code_norm} » invalide, expiré ou non applicable à cet établissement.",
+        }
+
+    reduction = max(0, min(95, int(offre.reduction_pourcentage or 0)))
+    prix_final = round(prix_init * (1.0 - reduction / 100.0), 2)
+    economie = round(prix_init - prix_final, 2)
+    return {
+        'ok': True,
+        'offre': offre,
+        'prix_initial': prix_init,
+        'prix_final': prix_final,
+        'economie': economie,
+        'reduction': reduction,
+        'message': f"Code « {code_norm} » appliqué (-{reduction}%) : économie de {economie:.2f} DT.",
+    }
+
+
+def compute_event_engagement_score(evenement) -> float:
+    """Calcule un score d'attractivité (engagement fiche + niveau partenaire + taux de remplissage)."""
+    from django.db.models import Sum
+    from .models import Partenaire, StatistiqueFiche
+
+    agg = StatistiqueFiche.objects.filter(lieu=evenement.lieu).aggregate(
+        vues=Sum('nombre_vues'),
+        itin=Sum('nombre_clics_itineraire'),
+        favs=Sum('nombre_ajouts_favoris'),
+        menus=Sum('nombre_clics_menu'),
+    )
+    vues = agg['vues'] or 0
+    actions = (agg['itin'] or 0) + (agg['favs'] or 0) + (agg['menus'] or 0)
+    taux_engagement = (actions / vues) * 100.0 if vues > 0 else 0.0
+
+    partenaire_bonus = 0.0
+    partenaire = Partenaire.objects.filter(nom__iexact=evenement.lieu.nom).first()
+    if partenaire:
+        tier_map = {'VIP': 30.0, 'PREMIUM': 15.0, 'STANDARD': 5.0}
+        partenaire_bonus = tier_map.get(partenaire.type_abonnement, 0.0)
+
+    score = taux_engagement + partenaire_bonus + (evenement.taux_remplissage * 0.5)
+    if evenement.est_populaire:
+        score += 10.0
+    return round(score, 1)
+
+
+def get_events_and_offers_analytics(events_qs=None, offres_qs=None) -> dict:
+    """Calcule les KPIs de billetterie, engagement et offres promotionnelles."""
+    from django.db.models import Count
+    from .models import Billet, Evenement, OffrePromotion, ReservationBillet
+
+    now = timezone.now()
+    today = timezone.localdate()
+
+    if events_qs is None:
+        events_qs = Evenement.objects.all()
+    if offres_qs is None:
+        offres_qs = OffrePromotion.objects.all()
+
+    events_list = list(events_qs.select_related('lieu'))
+    total_events = len(events_list)
+    events_a_venir = sum(1 for ev in events_list if ev.date_fin >= now)
+    events_presque_complets = sum(1 for ev in events_list if ev.presque_complet)
+
+    event_ids = [ev.id for ev in events_list]
+    reservations_confirmees = ReservationBillet.objects.filter(
+        evenement_id__in=event_ids,
+        statut='CONFIRMEE',
+    ).count() if event_ids else 0
+
+    billets_qs = Billet.objects.filter(evenement_id__in=event_ids) if event_ids else Billet.objects.none()
+    billets_emis = billets_qs.filter(statut__in=['VALIDE', 'UTILISE']).count()
+    billets_scannes = billets_qs.filter(statut='UTILISE').count()
+    taux_presence = round((billets_scannes / billets_emis) * 100, 1) if billets_emis else 0.0
+
+    ca_estime = round(
+        sum(ev.places_reservees * float(ev.prix or 0) for ev in events_list),
+        2,
+    )
+    remplissage_moyen = (
+        round(sum(ev.taux_remplissage for ev in events_list) / total_events, 1)
+        if total_events
+        else 0.0
+    )
+
+    offres_actives = offres_qs.filter(est_active=True, date_debut__lte=today, date_fin__gte=today).count()
+    offres_expirent_bientot = offres_qs.filter(
+        est_active=True,
+        date_fin__gte=today,
+        date_fin__lte=today + timezone.timedelta(days=3),
+    ).count()
+
+    repartition_categories = list(
+        events_qs.values('categorie').annotate(total=Count('id')).order_by('-total')
+    )
+
+    return {
+        'total_events': total_events,
+        'events_a_venir': events_a_venir,
+        'events_presque_complets': events_presque_complets,
+        'reservations_confirmees': reservations_confirmees,
+        'billets_emis': billets_emis,
+        'billets_scannes': billets_scannes,
+        'taux_presence': taux_presence,
+        'ca_estime': ca_estime,
+        'remplissage_moyen': remplissage_moyen,
+        'offres_actives': offres_actives,
+        'offres_expirent_bientot': offres_expirent_bientot,
+        'repartition_categories': repartition_categories,
+    }
+
+
+def send_j_minus_1_reminders(evenement=None) -> dict:
+    """
+    Envoie un rappel (Email + Notification interne) aux participants ayant une réservation
+    CONFIRMEE pour un événement ciblé ou pour tous les événements démarrant dans les prochaines 24h.
+    """
+    from .models import Evenement, ReservationBillet
+    from users.models import Notification
+
+    now = timezone.now()
+    if evenement is not None:
+        target_events = [evenement]
+    else:
+        target_events = list(
+            Evenement.objects.filter(
+                date_debut__gte=now,
+                date_debut__lte=now + timezone.timedelta(hours=24),
+            ).select_related('lieu')
+        )
+
+    sent_emails = 0
+    sent_notifs = 0
+    skipped = 0
+
+    for ev in target_events:
+        dt_str = timezone.localtime(ev.date_debut).strftime('%d/%m/%Y à %H:%M')
+        reservations = ReservationBillet.objects.filter(
+            evenement=ev,
+            statut='CONFIRMEE',
+        ).select_related('utilisateur')
+
+        for res in reservations:
+            titre_notif = f"Rappel J-1 : {ev.titre}"
+            if res.utilisateur_id and Notification.objects.filter(
+                user_id=res.utilisateur_id,
+                titre=titre_notif,
+                lien=f"/evenements/{ev.id}/",
+            ).exists():
+                skipped += 1
+                continue
+
+            subject = f"⏰ Rappel J-1 : {ev.titre} ({dt_str})"
+            text_body = (
+                f"Bonjour {res.nom_complet},\n\n"
+                f"Votre événement « {ev.titre} » approche !\n"
+                f"Date & Heure : {dt_str}\n"
+                f"Lieu : {ev.lieu.nom} ({ev.lieu.adresse})\n"
+                f"Référence réservation : {res.reference} ({res.quantite} billet(s))\n\n"
+                f"Présentez votre QR Code à l'entrée. À très vite sur TunisSpot !"
+            )
+            try:
+                msg = EmailMultiAlternatives(
+                    subject=subject,
+                    body=text_body,
+                    from_email=settings.DEFAULT_FROM_EMAIL,
+                    to=[res.email],
+                )
+                msg.send(fail_silently=False)
+                sent_emails += 1
+            except Exception as exc:
+                logger.warning("Rappel J-1 email échoué pour %s: %s", res.reference, exc)
+
+            if res.utilisateur_id:
+                Notification.objects.create(
+                    user_id=res.utilisateur_id,
+                    titre=titre_notif,
+                    message=f"N'oubliez pas : {ev.titre} a lieu le {dt_str} à {ev.lieu.nom} (Réf: {res.reference}).",
+                    lien=f"/evenements/{ev.id}/",
+                )
+                sent_notifs += 1
+
+    return {
+        'events_count': len(target_events),
+        'sent_emails': sent_emails,
+        'sent_notifs': sent_notifs,
+        'skipped': skipped,
+    }

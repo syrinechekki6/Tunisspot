@@ -29,11 +29,103 @@
 
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-12">
 
+    <!-- STATISTIQUES BILLETTERIE & OFFRES (MÉTIER STATISTIQUES) -->
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+            <span class="text-[10px] font-bold uppercase text-slate-400">Événements</span>
+            <p class="text-2xl font-black text-slate-900 mt-0.5">{{ analytics.total_events }}</p>
+            <span class="text-[11px] font-semibold text-teal-600">{{ analytics.events_a_venir }} à venir</span>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+            <span class="text-[10px] font-bold uppercase text-slate-400">Billets émis</span>
+            <p class="text-2xl font-black text-slate-900 mt-0.5">{{ analytics.billets_emis }}</p>
+            <span class="text-[11px] font-semibold text-indigo-600">{{ analytics.reservations_confirmees }} résa(s)</span>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+            <span class="text-[10px] font-bold uppercase text-slate-400">Présence Scan</span>
+            <p class="text-2xl font-black text-slate-900 mt-0.5">{{ analytics.taux_presence }}%</p>
+            <span class="text-[11px] font-semibold text-emerald-600">{{ analytics.billets_scannes }} scanné(s)</span>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+            <span class="text-[10px] font-bold uppercase text-slate-400">Remplissage Moy.</span>
+            <p class="text-2xl font-black text-slate-900 mt-0.5">{{ analytics.remplissage_moyen }}%</p>
+            <span class="text-[11px] font-semibold text-rose-600">{{ analytics.events_presque_complets }} presque complet(s)</span>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+            <span class="text-[10px] font-bold uppercase text-slate-400">CA Billetterie</span>
+            <p class="text-2xl font-black text-slate-900 mt-0.5">{{ analytics.ca_estime|floatformat:0 }} <span class="text-xs">DT</span></p>
+            <span class="text-[11px] font-semibold text-slate-500">Estimé</span>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+            <span class="text-[10px] font-bold uppercase text-slate-400">Offres Actives</span>
+            <p class="text-2xl font-black text-amber-600 mt-0.5">{{ analytics.offres_actives }}</p>
+            <span class="text-[11px] font-semibold text-orange-600">{{ analytics.offres_expirent_bientot }} expire(nt) J-3</span>
+        </div>
+    </div>
+
+    <!-- BARRE DE RECHERCHE MULTICRITÈRES & TRI (MÉTIERS RECHERCHE & TRI) -->
+    <form method="GET" class="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm space-y-4">
+        <input type="hidden" name="filtre" value="{{ filtre }}">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+            <div class="lg:col-span-2">
+                <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Recherche (événement, lieu, code promo)</label>
+                <input type="text" name="q" value="{{ query|default:'' }}" placeholder="Ex: Jazz, Carthage, TUNISSPOT..."
+                       class="w-full px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:border-teal-500 outline-none">
+            </div>
+            <div>
+                <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Catégorie</label>
+                <select name="categorie" class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl">
+                    <option value="">Toutes</option>
+                    {% for val, label in categories %}
+                    <option value="{{ val }}" {% if selected_cat == val %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Budget max (DT)</label>
+                <input type="number" step="1" min="0" name="prix_max" value="{{ prix_max|default:'' }}" placeholder="Ex: 40"
+                       class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl">
+            </div>
+            <div>
+                <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Trier événements</label>
+                <select name="tri" class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl">
+                    <option value="populaire" {% if selected_tri == 'populaire' %}selected{% endif %}>Populaires d'abord</option>
+                    <option value="date_asc" {% if selected_tri == 'date_asc' %}selected{% endif %}>Date la plus proche</option>
+                    <option value="date_desc" {% if selected_tri == 'date_desc' %}selected{% endif %}>Plus récents</option>
+                    <option value="prix_asc" {% if selected_tri == 'prix_asc' %}selected{% endif %}>Prix croissant</option>
+                    <option value="prix_desc" {% if selected_tri == 'prix_desc' %}selected{% endif %}>Prix décroissant</option>
+                    <option value="remplissage" {% if selected_tri == 'remplissage' %}selected{% endif %}>Taux de remplissage</option>
+                    <option value="engagement" {% if selected_tri == 'engagement' %}selected{% endif %}>Score d'engagement</option>
+                </select>
+            </div>
+            <div class="flex items-end gap-2">
+                <button type="submit" class="flex-1 py-2 px-4 bg-slate-900 hover:bg-teal-600 text-white text-xs font-bold rounded-xl transition">
+                    <i class="fa-solid fa-magnifying-glass mr-1"></i> Filtrer
+                </button>
+                <a href="{% url 'events:event_list' %}" class="py-2 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition" title="Réinitialiser">
+                    <i class="fa-solid fa-rotate-left"></i>
+                </a>
+            </div>
+        </div>
+    </form>
+
     <!-- OFFRES PROMOTIONS / BONS PLANS -->
     <div>
-        <div class="flex items-center space-x-2 pb-4 border-b border-slate-200 mb-6">
-            <i class="fa-solid fa-tag text-amber-500 text-xl"></i>
-            <h2 class="text-2xl font-black text-slate-900">Bons Plans & Réductions Exclusives</h2>
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200 mb-6">
+            <div class="flex items-center space-x-2">
+                <i class="fa-solid fa-tag text-amber-500 text-xl"></i>
+                <h2 class="text-2xl font-black text-slate-900">Bons Plans & Réductions Exclusives</h2>
+            </div>
+            <div class="flex items-center gap-2 text-xs">
+                <a href="?filtre={{ filtre }}&q={{ query|urlencode }}&categorie={{ selected_cat|urlencode }}&prix_max={{ prix_max|urlencode }}&tri={{ selected_tri }}&tri_offre=reduction_desc"
+                   class="px-3 py-1.5 rounded-xl font-bold {% if selected_tri_offre == 'reduction_desc' %}bg-amber-500 text-slate-950{% else %}bg-slate-100 text-slate-600{% endif %}">
+                    Meilleure remise
+                </a>
+                <a href="?filtre={{ filtre }}&q={{ query|urlencode }}&categorie={{ selected_cat|urlencode }}&prix_max={{ prix_max|urlencode }}&tri={{ selected_tri }}&tri_offre=expiration_asc"
+                   class="px-3 py-1.5 rounded-xl font-bold {% if selected_tri_offre == 'expiration_asc' %}bg-amber-500 text-slate-950{% else %}bg-slate-100 text-slate-600{% endif %}">
+                    Expire bientôt
+                </a>
+            </div>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -71,8 +163,11 @@
                     </div>
                     <div class="flex items-center space-x-2">
                         <span class="text-[10px] text-white/80">Jusqu'au {{ offre.date_fin|date:"d/m/Y" }}</span>
+                        {% if offre.expire_bientot %}
+                        <span class="px-2 py-0.5 rounded-full bg-rose-600 text-[10px] font-black text-white">Expire J-{{ offre.jours_restants }}</span>
+                        {% endif %}
                         {% if not offre.est_active %}
-                        <span class="px-2 py-0.5 rounded-full bg-black/40 text-[10px] font-bold text-amber-200">Brouillon</span>
+                        <span class="px-2 py-0.5 rounded-full bg-black/40 text-[10px] font-bold text-amber-200">Inactive</span>
                         {% endif %}
                     </div>
                 </div>
@@ -105,16 +200,28 @@
             </div>
 
             <div class="flex items-center flex-wrap gap-2 text-xs">
-                <a href="?filtre=tous{% if selected_cat %}&categorie={{ selected_cat }}{% endif %}"
+                <a href="?filtre=tous{% if selected_cat %}&categorie={{ selected_cat }}{% endif %}{% if query %}&q={{ query|urlencode }}{% endif %}{% if selected_tri %}&tri={{ selected_tri }}{% endif %}"
                    class="px-3 py-1.5 rounded-xl font-bold transition {% if filtre == 'tous' %}bg-rose-600 text-white shadow{% else %}bg-slate-100 text-slate-600 hover:bg-slate-200{% endif %}">
-                    Tous les événements
+                    Tous
                 </a>
-                <a href="?filtre=a_venir{% if selected_cat %}&categorie={{ selected_cat }}{% endif %}"
+                <a href="?filtre=a_venir{% if selected_cat %}&categorie={{ selected_cat }}{% endif %}{% if query %}&q={{ query|urlencode }}{% endif %}{% if selected_tri %}&tri={{ selected_tri }}{% endif %}"
                    class="px-3 py-1.5 rounded-xl font-bold transition {% if filtre == 'a_venir' %}bg-rose-600 text-white shadow{% else %}bg-slate-100 text-slate-600 hover:bg-slate-200{% endif %}">
                     À venir
                 </a>
+                <a href="?filtre=en_cours{% if selected_cat %}&categorie={{ selected_cat }}{% endif %}{% if query %}&q={{ query|urlencode }}{% endif %}{% if selected_tri %}&tri={{ selected_tri }}{% endif %}"
+                   class="px-3 py-1.5 rounded-xl font-bold transition {% if filtre == 'en_cours' %}bg-rose-600 text-white shadow{% else %}bg-slate-100 text-slate-600 hover:bg-slate-200{% endif %}">
+                    En cours
+                </a>
+                <a href="?filtre=disponibles{% if selected_cat %}&categorie={{ selected_cat }}{% endif %}{% if query %}&q={{ query|urlencode }}{% endif %}{% if selected_tri %}&tri={{ selected_tri }}{% endif %}"
+                   class="px-3 py-1.5 rounded-xl font-bold transition {% if filtre == 'disponibles' %}bg-rose-600 text-white shadow{% else %}bg-slate-100 text-slate-600 hover:bg-slate-200{% endif %}">
+                    Places dispos
+                </a>
+                <a href="?filtre=gratuits{% if selected_cat %}&categorie={{ selected_cat }}{% endif %}{% if query %}&q={{ query|urlencode }}{% endif %}{% if selected_tri %}&tri={{ selected_tri }}{% endif %}"
+                   class="px-3 py-1.5 rounded-xl font-bold transition {% if filtre == 'gratuits' %}bg-rose-600 text-white shadow{% else %}bg-slate-100 text-slate-600 hover:bg-slate-200{% endif %}">
+                    Gratuits
+                </a>
                 {% if user.is_authenticated %}
-                <a href="?filtre=mes_evenements{% if selected_cat %}&categorie={{ selected_cat }}{% endif %}"
+                <a href="?filtre=mes_evenements{% if selected_cat %}&categorie={{ selected_cat }}{% endif %}{% if query %}&q={{ query|urlencode }}{% endif %}{% if selected_tri %}&tri={{ selected_tri }}{% endif %}"
                    class="px-3 py-1.5 rounded-xl font-bold transition {% if filtre == 'mes_evenements' %}bg-rose-600 text-white shadow{% else %}bg-slate-100 text-slate-600 hover:bg-slate-200{% endif %}">
                     <i class="fa-solid fa-user mr-1"></i> Mes publications
                 </a>
@@ -145,11 +252,20 @@
                                 <div class="flex items-center space-x-1.5">
                                     {% if event.date_fin < now %}
                                     <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 text-[10px] font-bold">Passé</span>
+                                    {% elif event.est_complet %}
+                                    <span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-bold">Complet</span>
+                                    {% elif event.presque_complet %}
+                                    <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-black animate-pulse">
+                                        Dernières places ({{ event.places_restantes }})
+                                    </span>
                                     {% else %}
                                     <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold">
                                         {{ event.places_restantes }} places dispos
                                     </span>
                                     {% endif %}
+                                    <span class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-bold" title="Score d'attractivité">
+                                        <i class="fa-solid fa-fire text-amber-500 mr-0.5"></i> {{ event.engagement_score }}
+                                    </span>
                                     <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold">{{ event.categorie }}</span>
                                 </div>
                             </div>

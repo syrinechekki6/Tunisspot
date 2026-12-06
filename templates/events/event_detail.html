@@ -25,6 +25,13 @@
                    class="px-3.5 py-2 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 text-xs font-black transition inline-flex items-center gap-1.5">
                     <i class="fa-solid fa-qrcode"></i> Scanner les Billets ({{ event.places_reservees }})
                 </a>
+                <form method="POST" action="{% url 'events:event_send_reminders' event.id %}" class="inline">
+                    {% csrf_token %}
+                    <button type="submit"
+                            class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black transition inline-flex items-center gap-1.5">
+                        <i class="fa-solid fa-bell"></i> Rappel J-1
+                    </button>
+                </form>
                 {% endif %}
             </div>
         </div>
@@ -38,8 +45,16 @@
                 <i class="fa-solid fa-certificate mr-1"></i> Événement Officiel Signé & Certifié
             </span>
             {% endif %}
+            {% if event.presque_complet %}
+            <span class="px-3 py-1 rounded-full bg-amber-500/25 border border-amber-400/50 text-amber-200 text-xs font-black animate-pulse">
+                <i class="fa-solid fa-fire mr-1"></i> Dernières places ({{ event.places_restantes }}) !
+            </span>
+            {% endif %}
             <span class="px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-xs font-bold">
                 <i class="fa-solid fa-users mr-1"></i> {{ event.places_restantes }} / {{ event.capacite_max }} places restantes
+            </span>
+            <span class="px-3 py-1 rounded-full bg-indigo-500/25 border border-indigo-400/40 text-indigo-200 text-xs font-bold">
+                <i class="fa-solid fa-chart-line mr-1"></i> Score attractivité : {{ engagement_score }}
             </span>
         </div>
 
@@ -222,6 +237,29 @@
                 <p class="text-xs text-rose-700">Toutes les places ({{ event.capacite_max }}) ont déjà été réservées.</p>
             </div>
             {% else %}
+            {% if event.prix > 0 %}
+            <form method="GET" class="p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200 space-y-2">
+                <label class="block text-[11px] font-black text-amber-900 uppercase">
+                    <i class="fa-solid fa-tag mr-1"></i> Simuler un code promo du lieu
+                </label>
+                <div class="flex gap-2">
+                    <input type="text" name="code_promo" value="{{ code_promo_input|default:'' }}" placeholder="Ex: TUNISSPOT15"
+                           class="flex-1 px-3 py-1.5 text-xs bg-white border border-amber-300 rounded-xl font-mono uppercase">
+                    <button type="submit" class="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-black rounded-xl transition">
+                        Appliquer
+                    </button>
+                </div>
+                {% if promo_result %}
+                <p class="text-[11px] font-bold {% if promo_result.ok %}text-emerald-700{% else %}text-rose-700{% endif %}">
+                    {{ promo_result.message }}
+                    {% if promo_result.ok %}
+                    <span class="block text-slate-900 mt-0.5">Tarif remisé : <b>{{ promo_result.prix_final }} DT</b> / billet</span>
+                    {% endif %}
+                </p>
+                {% endif %}
+            </form>
+            {% endif %}
+
             <form method="POST" class="space-y-4">
                 {% csrf_token %}
 

@@ -5,13 +5,24 @@ d'être immédiatement reflétée dans la base de données Oracle XE (schéma TU
 """
 
 import os
+import re
 import subprocess
+import sys
 import datetime
 import logging
 
 logger = logging.getLogger(__name__)
 
-SQLPLUS_PATH = r"C:\oraclexe\app\oracle\product\11.2.0\server\bin\sqlplus.exe"
+SQLPLUS_PATH = os.environ.get(
+    'SQLPLUS_PATH', r"C:\oraclexe\app\oracle\product\11.2.0\server\bin\sqlplus.exe"
+)
+
+
+def is_sync_enabled():
+    """Jamais de synchronisation pendant les tests : leurs IDs écraseraient de vraies lignes Oracle."""
+    if 'test' in sys.argv[1:2] or os.environ.get('DJANGO_TEST') == '1':
+        return False
+    return os.environ.get('ORACLE_SYNC_ENABLED', 'True').lower() in ('true', '1', 'yes')
 
 def esc(val):
     if val is None:
@@ -21,7 +32,11 @@ def esc(val):
 def sql_str(val):
     if val is None:
         return "NULL"
-    return f"'{esc(val)}'"
+    # SQL*Plus lit son entrée ligne par ligne : un saut de ligne dans une donnée utilisateur
+    # permettrait de terminer l'instruction et d'exécuter une commande (HOST, @script...).
+    texte = re.sub(r'\r\n?', '\n', esc(val))
+    texte = re.sub(r'[\x00-\x09\x0b-\x1f]', ' ', texte)
+    return "'" + texte.replace('\n', "' || CHR(10) || '") + "'"
 
 def sql_num(val, default="0"):
     if val is None:
@@ -30,6 +45,8 @@ def sql_num(val, default="0"):
 
 def run_oracle_commands(sql_statements):
     """Exécute une suite de commandes SQL dans Oracle XE via SQL*Plus"""
+    if not is_sync_enabled():
+        return False, "synchronisation Oracle désactivée"
     if not os.path.exists(SQLPLUS_PATH):
         return False, "sqlplus.exe introuvable"
 
@@ -57,9 +74,13 @@ EXIT;
             errors="ignore",
             timeout=10
         )
+        erreurs = [l for l in proc.stdout.splitlines() if l.startswith(('ORA-', 'SP2-'))]
+        if erreurs:
+            logger.warning("Synchronisation Oracle incomplète : %s", ' | '.join(erreurs[:4]))
+            return False, proc.stdout
         return True, proc.stdout
     except Exception as e:
-        logger.debug(f"Info sync Oracle: {e}")
+        logger.warning("Synchronisation Oracle impossible : %s", e)
         return False, str(e)
 
 
@@ -242,7 +263,7 @@ def sync_oracle_photo(instance, deleted=False):
     else:
         lieu_id = sql_num(instance.lieu_id)
         user_id = sql_num(instance.user_id, "NULL")
-        url = sql_str(instance.image_url or instance.url)
+        url = sql_str(instance.url)
         legende = sql_str(instance.legende or "")
         source = sql_str(instance.source or "COMMUNAUTE")
         stat = sql_str(instance.statut_moderation or "APPROUVE")
@@ -331,61 +352,68 @@ def register_oracle_sync_signals():
     from spots.models import Lieu, Plat, Avis, Photo
     from events.models import Evenement, OffrePromotion
 
-    def on_user_save(sender, instance, **kwargs):
+    colonnes_utilisateur = {
+        'username', 'nom', 'email', 'password', 'langue', 'role', 'telephone', 'avatar_url',
+        'points', 'niveau_confiance', 'est_guide_local',
+    }
+
+    def on_user_save(sender, instance, update_fields=None, **kwargs):
+        if update_fields is not None and not colonnes_utilisateur & set(update_fields):
+            return  # aucun champ présent dans la table Oracle n'a changé
         try: sync_oracle_utilisateur(instance, deleted=False)
-        except Exception: pass
+        except Exception: logger.exception("Erreur de synchronisation Oracle")
 
     def on_user_delete(sender, instance, **kwargs):
         try: sync_oracle_utilisateur(instance, deleted=True)
-        except Exception: pass
+        except Exception: logger.exception("Erreur de synchronisation Oracle")
 
     def on_lieu_save(sender, instance, **kwargs):
         try: sync_oracle_lieu(instance, deleted=False)
-        except Exception: pass
+        except Exception: logger.exception("Erreur de synchronisation Oracle")
 
     def on_lieu_delete(sender, instance, **kwargs):
         try: sync_oracle_lieu(instance, deleted=True)
-        except Exception: pass
+        except Exception: logger.exception("Erreur de synchronisation Oracle")
 
     def on_plat_save(sender, instance, **kwargs):
         try: sync_oracle_plat(instance, deleted=False)
-        except Exception: pass
+        except Exception: logger.exception("Erreur de synchronisation Oracle")
 
     def on_plat_delete(sender, instance, **kwargs):
         try: sync_oracle_plat(instance, deleted=True)
-        except Exception: pass
+        except Exception: logger.exception("Erreur de synchronisation Oracle")
 
     def on_avis_save(sender, instance, **kwargs):
         try: sync_oracle_avis(instance, deleted=False)
-        except Exception: pass
+        except Exception: logger.exception("Erreur de synchronisation Oracle")
 
     def on_avis_delete(sender, instance, **kwargs):
         try: sync_oracle_avis(instance, deleted=True)
-        except Exception: pass
+        except Exception: logger.exception("Erreur de synchronisation Oracle")
 
     def on_photo_save(sender, instance, **kwargs):
         try: sync_oracle_photo(instance, deleted=False)
-        except Exception: pass
+        except Exception: logger.exception("Erreur de synchronisation Oracle")
 
     def on_photo_delete(sender, instance, **kwargs):
         try: sync_oracle_photo(instance, deleted=True)
-        except Exception: pass
+        except Exception: logger.exception("Erreur de synchronisation Oracle")
 
     def on_event_save(sender, instance, **kwargs):
         try: sync_oracle_evenement(instance, deleted=False)
-        except Exception: pass
+        except Exception: logger.exception("Erreur de synchronisation Oracle")
 
     def on_event_delete(sender, instance, **kwargs):
         try: sync_oracle_evenement(instance, deleted=True)
-        except Exception: pass
+        except Exception: logger.exception("Erreur de synchronisation Oracle")
 
     def on_offre_save(sender, instance, **kwargs):
         try: sync_oracle_offre(instance, deleted=False)
-        except Exception: pass
+        except Exception: logger.exception("Erreur de synchronisation Oracle")
 
     def on_offre_delete(sender, instance, **kwargs):
         try: sync_oracle_offre(instance, deleted=True)
-        except Exception: pass
+        except Exception: logger.exception("Erreur de synchronisation Oracle")
 
     post_save.connect(on_user_save, sender=Utilisateur, weak=False)
     post_delete.connect(on_user_delete, sender=Utilisateur, weak=False)

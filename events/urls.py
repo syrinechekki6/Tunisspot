@@ -24,6 +24,7 @@ urlpatterns = [
     # Scanner Caméra Organisateur
     path('<int:pk>/scanner/', views.event_scanner, name='event_scanner'),
     path('<int:pk>/check-in-api/', views.event_checkin_api, name='event_checkin_api'),
+    path('<int:pk>/rappels-j1/', views.event_send_reminders, name='event_send_reminders'),
 
     # Offres
     path('offres/nouvelle/', views.offre_create, name='offre_create'),

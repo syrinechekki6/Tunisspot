@@ -132,8 +132,18 @@ class Lieu(models.Model):
         return self.note_moyenne
 
     @property
+    def statut_ouverture(self):
+        from .services import evaluate_lieu_opening_status
+        return evaluate_lieu_opening_status(self.horaires)
+
+    @property
     def est_ouvert(self):
-        return True # Simplification intelligente temps réel
+        return self.statut_ouverture['is_open']
+
+    @property
+    def completude_info(self):
+        from .services import compute_lieu_completeness
+        return compute_lieu_completeness(self)
 
 class Plat(models.Model):
     CATEGORIE_PLAT_CHOICES = (
@@ -193,6 +203,14 @@ class Avis(models.Model):
         return f"Avis {self.note}/5 par {self.user.username} sur {self.lieu.nom}"
 
     def save(self, *args, **kwargs):
+        ancien = None
+        if self.pk and (kwargs.get('update_fields') is None or {'note', 'commentaire', 'note_qualite', 'note_service', 'note_prix', 'note_ambiance'} & set(kwargs.get('update_fields', []))):
+            ancien = (
+                Avis.objects.filter(pk=self.pk)
+                .values('note', 'note_qualite', 'note_service', 'note_prix', 'note_ambiance', 'commentaire')
+                .first()
+            )
+
         # Calcul du score de confiance de l'avis
         score = 0.5
         if self.user.date_inscription and (timezone.now() - self.user.date_inscription).days > 30:
@@ -210,6 +228,27 @@ class Avis(models.Model):
             self.type_visiteur = 'TOURISTE'
             
         super().save(*args, **kwargs)
+
+        if ancien and (
+            ancien['note'] != self.note
+            or ancien['commentaire'] != self.commentaire
+            or ancien['note_qualite'] != self.note_qualite
+            or ancien['note_service'] != self.note_service
+            or ancien['note_prix'] != self.note_prix
+            or ancien['note_ambiance'] != self.note_ambiance
+        ):
+            max_num = self.versions.aggregate(max_v=models.Max('numero_version'))['max_v'] or 0
+            AvisVersion.objects.create(
+                avis=self,
+                note=ancien['note'],
+                note_qualite=ancien['note_qualite'],
+                note_service=ancien['note_service'],
+                note_prix=ancien['note_prix'],
+                note_ambiance=ancien['note_ambiance'],
+                commentaire=ancien['commentaire'],
+                numero_version=max_num + 1,
+            )
+
         self.lieu.calculer_note_moyenne()
 
     def soumettre(self):
@@ -228,6 +267,24 @@ class Avis(models.Model):
         self.statut_moderation = 'REJETE'
         self.save(update_fields=['statut_moderation'])
         self.lieu.calculer_note_moyenne()
+
+
+class AvisVersion(models.Model):
+    avis = models.ForeignKey(Avis, on_delete=models.CASCADE, related_name='versions')
+    note = models.IntegerField()
+    note_qualite = models.IntegerField(default=5)
+    note_service = models.IntegerField(default=5)
+    note_prix = models.IntegerField(default=5)
+    note_ambiance = models.IntegerField(default=5)
+    commentaire = models.TextField()
+    date_version = models.DateTimeField(default=timezone.now)
+    numero_version = models.PositiveIntegerField(default=1)
+
+    class Meta:
+        ordering = ['-numero_version', '-date_version']
+
+    def __str__(self):
+        return f"Version {self.numero_version} de l'avis #{self.avis_id} ({self.note}/5)"
 
 class Photo(models.Model):
     STATUT_MODERATION_CHOICES = (

@@ -27,7 +27,8 @@ urlpatterns = [
     path('plats/<int:pk>/modifier/', views.plat_edit, name='plat_edit'),
     path('plats/<int:pk>/supprimer/', views.plat_delete, name='plat_delete'),
 
-    # Avis (CRUD complet)
+    # Avis (CRUD complet + historique utilisateur)
+    path('avis/historique/', views.avis_history, name='avis_history'),
     path('spot/<int:lieu_id>/avis/nouveau/', views.avis_create, name='avis_create'),
     path('avis/<int:pk>/modifier/', views.avis_edit, name='avis_edit'),
     path('avis/<int:pk>/supprimer/', views.avis_delete, name='avis_delete'),

@@ -112,18 +112,22 @@
                 <div>
                     <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Nom complet</label>
                     {{ p_form.nom }}
+                    {% if p_form.nom.errors %}<p class="text-[11px] text-rose-600 mt-1 font-semibold">{{ p_form.nom.errors.0 }}</p>{% endif %}
                 </div>
                 <div>
                     <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Adresse E-mail</label>
                     {{ p_form.email }}
+                    {% if p_form.email.errors %}<p class="text-[11px] text-rose-600 mt-1 font-semibold">{{ p_form.email.errors.0 }}</p>{% endif %}
                 </div>
                 <div>
                     <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Numéro de téléphone</label>
                     {{ p_form.telephone }}
+                    {% if p_form.telephone.errors %}<p class="text-[11px] text-rose-600 mt-1 font-semibold">{{ p_form.telephone.errors.0 }}</p>{% endif %}
                 </div>
                 <div>
                     <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Langue de l'interface</label>
                     {{ p_form.langue }}
+                    {% if p_form.langue.errors %}<p class="text-[11px] text-rose-600 mt-1 font-semibold">{{ p_form.langue.errors.0 }}</p>{% endif %}
                 </div>
                 <div>
                     <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Photo de profil (Optionnel)</label>
@@ -145,22 +149,25 @@
             <h3 class="font-black text-slate-900 text-lg mb-4 flex items-center">
                 <i class="fa-solid fa-heart-pulse text-rose-500 mr-2"></i> Préférences Personnalisées
             </h3>
-            <p class="text-xs text-slate-500 mb-4">Ces réglages personnalisent les suggestions du générateur d'itinéraires et de la page d'accueil.</p>
+            <p class="text-xs text-slate-500 mb-4">Ces réglages personnalisent les suggestions de la page d'accueil et de <a href="{% url 'users:recommandations' %}" class="font-bold text-teal-600 hover:underline">vos recommandations</a>, où vous pouvez aussi décrire vos goûts avec vos mots.</p>
             <form method="POST" class="space-y-4">
                 {% csrf_token %}
                 <input type="hidden" name="update_pref" value="1">
                 <div>
                     <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Budget habituel par sortie (DT)</label>
                     {{ pref_form.budget_max }}
+                    {% if pref_form.budget_max.errors %}<p class="text-[11px] text-rose-600 mt-1 font-semibold">{{ pref_form.budget_max.errors.0 }}</p>{% endif %}
                 </div>
                 <div>
                     <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Ambiances préférées (séparées par virgules)</label>
                     {{ pref_form.ambiances }}
+                    {% if pref_form.ambiances.errors %}<p class="text-[11px] text-rose-600 mt-1 font-semibold">{{ pref_form.ambiances.errors.0 }}</p>{% endif %}
                     <span class="text-[10px] text-slate-400">Ex: romantique, terrasse, calme, vue_mer, amis, famille</span>
                 </div>
                 <div>
                     <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Régimes alimentaires</label>
                     {{ pref_form.regimes }}
+                    {% if pref_form.regimes.errors %}<p class="text-[11px] text-rose-600 mt-1 font-semibold">{{ pref_form.regimes.errors.0 }}</p>{% endif %}
                     <span class="text-[10px] text-slate-400">Ex: halal, vegetarien, sans_gluten</span>
                 </div>
                 <button type="submit" class="w-full py-2.5 bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs rounded-xl shadow transition">

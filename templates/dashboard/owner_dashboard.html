@@ -71,38 +71,68 @@
 
     <!-- MANAGED ESTABLISHMENTS LIST -->
     <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-slate-200">
-        <h3 class="font-black text-slate-900 text-lg mb-6">Mes Établissements ({{ mes_lieux.count }})</h3>
+        <h3 class="font-black text-slate-900 text-lg mb-6">Mes Établissements ({{ mes_lieux_count }})</h3>
         
         <div class="space-y-6">
             {% for spot in mes_lieux %}
-            <div class="p-6 rounded-2xl border border-slate-200 bg-slate-50/50 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-                <div class="flex items-center space-x-4">
-                    <img src="{{ spot.image_principale }}" alt="{{ spot.nom }}" class="w-20 h-20 rounded-2xl object-cover">
-                    <div>
-                        <div class="flex items-center space-x-2">
-                            <h4 class="font-black text-slate-900 text-lg">{{ spot.nom }}</h4>
-                            {% if spot.est_pepite_locale %}
-                            <span class="badge-pepite text-white text-[10px] font-black px-2.5 py-0.5 rounded-full">Pépite</span>
-                            {% endif %}
+            <div class="p-6 rounded-2xl border border-slate-200 bg-slate-50/50 space-y-4">
+                <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+                    <div class="flex items-center space-x-4">
+                        <img src="{{ spot.image_principale }}" alt="{{ spot.nom }}" class="w-20 h-20 rounded-2xl object-cover">
+                        <div>
+                            <div class="flex items-center space-x-2">
+                                <h4 class="font-black text-slate-900 text-lg">{{ spot.nom }}</h4>
+                                {% if spot.est_pepite_locale %}
+                                <span class="badge-pepite text-white text-[10px] font-black px-2.5 py-0.5 rounded-full">Pépite</span>
+                                {% endif %}
+                            </div>
+                            <p class="text-xs text-slate-500 mt-0.5">{{ spot.quartier.nom }} • ⭐ <b>{{ spot.note_moyenne }}</b> ({{ spot.nombre_avis }} avis) • Affluence suggérée : <b>{{ spot.affluence_suggeree }}</b></p>
+                            <p class="text-xs text-slate-400 mt-1">Horaires : {{ spot.horaires }} ({{ spot.statut_ouverture.label }})</p>
                         </div>
-                        <p class="text-xs text-slate-500 mt-0.5">{{ spot.quartier.nom }} • ⭐ <b>{{ spot.note_moyenne }}</b> ({{ spot.nombre_avis }} avis)</p>
-                        <p class="text-xs text-slate-400 mt-1">Horaires : {{ spot.horaires }}</p>
+                    </div>
+
+                    <div class="flex flex-wrap gap-2 text-xs font-bold">
+                        <a href="{% url 'spots:plat_create' spot.id %}" class="px-3.5 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 rounded-xl shadow transition">
+                            + Ajouter Plat au Menu
+                        </a>
+                        <a href="{% url 'events:offre_create' %}" class="px-3.5 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-xl shadow transition">
+                            + Créer une Offre Promo
+                        </a>
+                        <a href="{% url 'spots:spot_edit' spot.id %}" class="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl transition">
+                            Modifier Fiche
+                        </a>
+                        <a href="{% url 'spots:spot_detail' spot.slug %}" class="px-3.5 py-2 border border-slate-300 bg-white text-slate-700 rounded-xl hover:bg-slate-100 transition">
+                            Voir la fiche en direct
+                        </a>
                     </div>
                 </div>
 
-                <div class="flex flex-wrap gap-2 text-xs font-bold">
-                    <a href="{% url 'spots:plat_create' spot.id %}" class="px-3.5 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 rounded-xl shadow transition">
-                        + Ajouter Plat au Menu
-                    </a>
-                    <a href="{% url 'events:offre_create' %}" class="px-3.5 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-xl shadow transition">
-                        + Créer une Offre Promo
-                    </a>
-                    <a href="{% url 'spots:spot_edit' spot.id %}" class="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl transition">
-                        Modifier Fiche
-                    </a>
-                    <a href="{% url 'spots:spot_detail' spot.slug %}" class="px-3.5 py-2 border border-slate-300 bg-white text-slate-700 rounded-xl hover:bg-slate-100 transition">
-                        Voir la fiche en direct
-                    </a>
+                <!-- Complétude de fiche & synthèse critères avis -->
+                <div class="pt-4 border-t border-slate-200/80 grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                    <div class="bg-white p-3.5 rounded-xl border border-slate-200/70">
+                        <div class="flex items-center justify-between font-bold mb-1.5">
+                            <span class="text-slate-700">Score de complétude de la fiche</span>
+                            <span class="{% if spot.completude.is_complete %}text-emerald-600{% else %}text-amber-600{% endif %}">{{ spot.completude.score }}%</span>
+                        </div>
+                        <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden mb-2">
+                            <div class="h-full {% if spot.completude.is_complete %}bg-emerald-500{% else %}bg-amber-500{% endif %}" style="width: {{ spot.completude.score }}%"></div>
+                        </div>
+                        {% if spot.completude.manquants %}
+                        <p class="text-[11px] text-slate-500">À compléter : {{ spot.completude.manquants|join:", " }}</p>
+                        {% else %}
+                        <p class="text-[11px] text-emerald-700 font-semibold">Fiche complète et optimisée !</p>
+                        {% endif %}
+                    </div>
+                    <div class="bg-white p-3.5 rounded-xl border border-slate-200/70 space-y-1">
+                        <p class="font-bold text-slate-700">Qualité perçue & Menu</p>
+                        {% if spot.stats_detail.point_fort %}
+                        <p class="text-[11px] text-emerald-700 font-semibold"><i class="fa-solid fa-award mr-1"></i> Point fort : {{ spot.stats_detail.point_fort }}</p>
+                        {% endif %}
+                        {% if spot.stats_detail.alerte_critere %}
+                        <p class="text-[11px] text-rose-700 font-semibold"><i class="fa-solid fa-triangle-exclamation mr-1"></i> Alerte : {{ spot.stats_detail.alerte_critere }}</p>
+                        {% endif %}
+                        <p class="text-[11px] text-slate-500">Menu : {{ spot.stats_detail.menu_total }} plat(s) • Budget moyen : {{ spot.prix_moyen }} DT ({{ spot.fourchette_prix }})</p>
+                    </div>
                 </div>
             </div>
             {% endfor %}

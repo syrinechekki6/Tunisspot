@@ -2,6 +2,7 @@ import os
 import django
 
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'tunisspot.settings')
+os.environ['EMAIL_HOST_USER'] = ''  # jamais d'email réel depuis un script de test
 django.setup()
 
 from django.test import Client

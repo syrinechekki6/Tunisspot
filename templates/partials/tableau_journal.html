@@ -1,0 +1,18 @@
+<div class="overflow-x-auto">
+    <table class="w-full text-left text-xs">
+        <thead><tr class="bg-slate-50 border-y border-slate-200 text-slate-400 uppercase text-[10px]"><th class="p-3 pl-6">Date</th><th class="p-3">Compte</th><th class="p-3">Action</th><th class="p-3">Détail</th><th class="p-3">Auteur</th><th class="p-3 pr-6">Appareil et IP</th></tr></thead>
+        <tbody class="divide-y divide-slate-100 text-slate-700">
+            {% for j in page_obj %}
+            <tr>
+                <td class="p-3 pl-6 whitespace-nowrap">{{ j.date|date:"d/m/Y H:i" }}</td>
+                <td class="p-3 font-bold">{% if j.user_id %}<a class="text-indigo-600 hover:underline" href="{% url 'dashboard:admin_user_detail' j.user_id %}">{{ j.identifiant }}</a>{% else %}{{ j.identifiant|default:"-" }}{% endif %}</td>
+                <td class="p-3 font-bold whitespace-nowrap {% if j.action == 'ECHEC_CONNEXION' or j.action == 'SUSPENSION' %}text-rose-600{% endif %}">{{ j.get_action_display }}</td>
+                <td class="p-3 max-w-xs break-words">{{ j.description|default:"-" }}</td>
+                <td class="p-3">{{ j.acteur.username|default:"-" }}</td>
+                <td class="p-3 pr-6 text-slate-500">{{ j.appareil }} · {{ j.adresse_ip|default:"-" }}</td>
+            </tr>
+            {% empty %}<tr><td colspan="6" class="p-8 text-center text-slate-400">Aucune activité enregistrée.</td></tr>{% endfor %}
+        </tbody>
+    </table>
+</div>
+{% include 'partials/pagination.html' %}

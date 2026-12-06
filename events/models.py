@@ -95,6 +95,19 @@ class Evenement(models.Model):
     def est_complet(self):
         return self.places_restantes <= 0
 
+    @property
+    def presque_complet(self):
+        return (not self.est_complet) and self.taux_remplissage >= 80
+
+    @property
+    def est_en_cours(self):
+        now = timezone.now()
+        return self.date_debut <= now <= self.date_fin
+
+    @property
+    def est_passe(self):
+        return self.date_fin < timezone.now()
+
     def compute_signature_hash(self):
         """Calcule une empreinte cryptographique liant les termes critiques de l'événement à sa signature."""
         sig_digest = hashlib.sha256((self.signature_organisateur or '').encode('utf-8')).hexdigest()[:16]
@@ -160,6 +173,25 @@ class OffrePromotion(models.Model):
 
     def __str__(self):
         return f"{self.titre} (-{self.reduction_pourcentage}%) à {self.lieu.nom}"
+
+    @property
+    def jours_restants(self):
+        if not self.date_fin:
+            return 0
+        return (self.date_fin - timezone.localdate()).days
+
+    @property
+    def est_expiree(self):
+        return bool(self.date_fin and self.date_fin < timezone.localdate())
+
+    @property
+    def expire_bientot(self):
+        return bool(self.est_active and self.date_fin and 0 <= self.jours_restants <= 3)
+
+    @property
+    def est_valide_aujourd_hui(self):
+        today = timezone.localdate()
+        return bool(self.est_active and self.date_debut <= today <= self.date_fin)
 
 
 class StatistiqueFiche(models.Model):

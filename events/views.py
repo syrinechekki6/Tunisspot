@@ -1,10 +1,12 @@
 import base64
 import json
+import uuid
 from datetime import timedelta
 
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from users.permissions import email_verifie_requis
 from django.db import transaction
 from django.db.models import Q
 from django.http import HttpResponse, JsonResponse
@@ -23,10 +25,15 @@ from .models import Billet, Evenement, OffrePromotion, ReservationBillet
 from .services import (
     build_event_details_pdf,
     build_ticket_pdf,
+    compute_event_engagement_score,
     generate_otp_code,
     generate_qr_png_bytes,
+    get_events_and_offers_analytics,
+    send_j_minus_1_reminders,
     send_otp_email,
     send_tickets_by_email,
+    sync_expired_offres,
+    valider_et_appliquer_code_promo,
 )
 
 
@@ -52,7 +59,7 @@ def _get_user_confirmed_reservations(request, evenement=None):
     q = Q(reference__in=session_refs) if session_refs else Q(pk__in=[])
     if request.user.is_authenticated:
         q = q | Q(utilisateur=request.user)
-        if request.user.email:
+        if request.user.email and request.user.email_verifie:  # sinon on verrait les billets d'un tiers
             q = q | Q(email__iexact=request.user.email)
     qs = ReservationBillet.objects.filter(statut='CONFIRMEE').filter(q).distinct()
     if evenement is not None:
@@ -61,28 +68,92 @@ def _get_user_confirmed_reservations(request, evenement=None):
 
 
 def event_list(request):
+    sync_expired_offres()
     now = timezone.now()
+    today = timezone.localdate()
     filtre = request.GET.get('filtre', 'tous')
-    cat = request.GET.get('categorie')
+    cat = (request.GET.get('categorie') or '').strip()
+    query = (request.GET.get('q') or '').strip()
+    prix_max = (request.GET.get('prix_max') or '').strip()
+    tri = request.GET.get('tri', 'populaire')
+    tri_offre = request.GET.get('tri_offre', 'reduction_desc')
 
     events_qs = Evenement.objects.all().select_related('lieu', 'lieu__quartier', 'cree_par')
 
     if filtre == 'a_venir':
         events_qs = events_qs.filter(date_fin__gte=now)
+    elif filtre == 'en_cours':
+        events_qs = events_qs.filter(date_debut__lte=now, date_fin__gte=now)
+    elif filtre == 'gratuits':
+        events_qs = events_qs.filter(prix=0)
     elif filtre == 'mes_evenements' and request.user.is_authenticated:
         events_qs = events_qs.filter(cree_par=request.user)
 
     if cat:
         events_qs = events_qs.filter(categorie=cat)
 
-    events = events_qs.order_by('-est_populaire', '-date_debut')
+    if query:
+        events_qs = events_qs.filter(
+            Q(titre__icontains=query)
+            | Q(description__icontains=query)
+            | Q(lieu__nom__icontains=query)
+            | Q(lieu__quartier__nom__icontains=query)
+            | Q(categorie__icontains=query)
+        ).distinct()
+
+    if prix_max:
+        try:
+            events_qs = events_qs.filter(prix__lte=float(prix_max))
+        except ValueError:
+            prix_max = ''
+
+    # Tri SQL simple, puis tris calculés en Python si nécessaire
+    if tri == 'date_asc':
+        events_qs = events_qs.order_by('date_debut')
+    elif tri == 'date_desc':
+        events_qs = events_qs.order_by('-date_debut')
+    elif tri == 'prix_asc':
+        events_qs = events_qs.order_by('prix', 'date_debut')
+    elif tri == 'prix_desc':
+        events_qs = events_qs.order_by('-prix', 'date_debut')
+    else:
+        events_qs = events_qs.order_by('-est_populaire', '-date_debut')
+
+    events = list(events_qs)
+    if filtre == 'disponibles':
+        events = [ev for ev in events if ev.date_fin >= now and not ev.est_complet]
+
+    for ev in events:
+        ev.engagement_score = compute_event_engagement_score(ev)
+
+    if tri == 'remplissage':
+        events.sort(key=lambda e: (-e.taux_remplissage, e.date_debut))
+    elif tri == 'engagement':
+        events.sort(key=lambda e: (-e.engagement_score, e.date_debut))
 
     if request.user.is_authenticated:
-        offres = OffrePromotion.objects.filter(
-            Q(est_active=True) | Q(cree_par=request.user)
-        ).distinct().order_by('-reduction_pourcentage')
+        offres_qs = OffrePromotion.objects.filter(
+            Q(est_active=True, date_debut__lte=today, date_fin__gte=today) | Q(cree_par=request.user)
+        ).select_related('lieu', 'lieu__quartier').distinct()
     else:
-        offres = OffrePromotion.objects.filter(est_active=True).order_by('-reduction_pourcentage')
+        offres_qs = OffrePromotion.objects.filter(
+            est_active=True,
+            date_debut__lte=today,
+            date_fin__gte=today,
+        ).select_related('lieu', 'lieu__quartier')
+
+    if query:
+        offres_qs = offres_qs.filter(
+            Q(titre__icontains=query)
+            | Q(description__icontains=query)
+            | Q(code_promo__icontains=query)
+            | Q(lieu__nom__icontains=query)
+        ).distinct()
+
+    if tri_offre == 'expiration_asc':
+        offres_qs = offres_qs.order_by('date_fin', '-reduction_pourcentage')
+    else:
+        offres_qs = offres_qs.order_by('-reduction_pourcentage', 'date_fin')
 
     confirmed_map = {}
     for res in _get_user_confirmed_reservations(request).order_by('-date_confirmation'):
@@ -92,23 +163,47 @@ def event_list(request):
     for ev in events:
         ev.user_reservation_ref = confirmed_map.get(ev.id)
 
+    analytics = get_events_and_offers_analytics(events_qs=events_qs, offres_qs=offres_qs)
+
     return render(request, 'events/event_list.html', {
         'events': events,
-        'offres': offres,
+        'offres': offres_qs,
+        'categories': Evenement.CATEGORIE_CHOICES,
         'selected_cat': cat,
         'filtre': filtre,
+        'query': query,
+        'prix_max': prix_max,
+        'selected_tri': tri,
+        'selected_tri_offre': tri_offre,
+        'analytics': analytics,
         'now': now,
     })
 
 
 def event_detail(request, pk):
     """Page visiteur détaillée d'un événement + Fiche de réservation de billet avec double OTP."""
+    sync_expired_offres()
+    today = timezone.localdate()
     ev = get_object_or_404(
         Evenement.objects.select_related('lieu', 'lieu__quartier', 'cree_par'),
         pk=pk
     )
-    active_offres = ev.lieu.offres.filter(est_active=True).order_by('-reduction_pourcentage')
+    active_offres = ev.lieu.offres.filter(
+        est_active=True,
+        date_debut__lte=today,
+        date_fin__gte=today,
+    ).order_by('-reduction_pourcentage')
     can_manage = user_can_manage_event(request.user, ev)
+    engagement_score = compute_event_engagement_score(ev)
+
+    code_promo_input = (request.GET.get('code_promo') or request.POST.get('code_promo') or '').strip()
+    promo_result = None
+    if code_promo_input:
+        try:
+            qte_preview = int(request.GET.get('quantite') or request.POST.get('quantite') or 1)
+        except (TypeError, ValueError):
+            qte_preview = 1
+        promo_result = valider_et_appliquer_code_promo(ev.lieu, code_promo_input, ev.prix, qte_preview)
 
     user_reservations = list(
         _get_user_confirmed_reservations(request, evenement=ev).prefetch_related('billets').order_by('-date_confirmation')
@@ -137,7 +232,12 @@ def event_detail(request, pk):
 
                 email_res = send_otp_email(res)
 
-                if getattr(settings, 'EMAIL_IS_REAL_SMTP', False):
+                if not email_res.get('ok'):
+                    messages.error(
+                        request,
+                        f"Le code n'a pas pu être envoyé à {res.email}. Utilisez « Renvoyer le code » pour réessayer."
+                    )
+                elif getattr(settings, 'EMAIL_IS_REAL_SMTP', False):
                     messages.success(
                         request,
                         f"Un code de vérification vient d'être envoyé par Email à {res.email}."
@@ -173,10 +273,31 @@ def event_detail(request, pk):
         'form': form,
         'active_offres': active_offres,
         'can_manage': can_manage,
+        'engagement_score': engagement_score,
+        'code_promo_input': code_promo_input,
+        'promo_result': promo_result,
         'has_unlocked_access': has_unlocked_access,
         'user_reservation': user_reservations[0] if user_reservations else None,
         'unlocked_billets': unlocked_billets,
     })
+
+
+@login_required
+@require_POST
+def event_send_reminders(request, pk):
+    """Déclenche l'envoi des rappels J-1 aux participants confirmés d'un événement."""
+    ev = get_object_or_404(Evenement, pk=pk)
+    if not user_can_manage_event(request.user, ev):
+        messages.error(request, "Vous n'avez pas l'autorisation d'envoyer des rappels pour cet événement.")
+        return redirect('events:event_detail', pk=ev.pk)
+
+    res = send_j_minus_1_reminders(evenement=ev)
+    messages.success(
+        request,
+        f"Rappels traités : {res['sent_emails']} email(s) et {res['sent_notifs']} notification(s) envoyés "
+        f"({res['skipped']} déjà notifié(s))."
+    )
+    return redirect('events:event_detail', pk=ev.pk)
 
 
 def reservation_verify_otp(request, reference):
@@ -433,10 +554,12 @@ def event_checkin_api(request, pk):
     if '/qr/' in raw_code:
         token_candidate = raw_code.split('/qr/')[-1].strip('/').split('?')[0]
 
-    billet = (
-        Billet.objects.filter(evenement=ev, numero_billet__iexact=raw_code).first()
-        or Billet.objects.filter(evenement=ev, token_qr=token_candidate).first()
-    )
+    billet = Billet.objects.filter(evenement=ev, numero_billet__iexact=raw_code).first()
+    if not billet:
+        try:
+            billet = Billet.objects.filter(evenement=ev, token_qr=uuid.UUID(token_candidate)).first()
+        except ValueError:
+            billet = None
 
     if not billet:
         return JsonResponse({
@@ -485,6 +608,7 @@ def event_checkin_api(request, pk):
 
 # CRUD ÉVÉNEMENTS (Avec Signature Manuscrite Obligatoire avant Publication)
 @login_required
+@email_verifie_requis
 def event_create(request):
     if request.method == 'POST':
         form = EvenementForm(request.POST)
@@ -517,6 +641,7 @@ def event_create(request):
 
 
 @login_required
+@email_verifie_requis
 def event_edit(request, pk):
     ev = get_object_or_404(Evenement, pk=pk)
     if not user_can_manage_event(request.user, ev):
@@ -564,6 +689,7 @@ def event_delete(request, pk):
 
 # CRUD OFFRES PROMOTIONNELLES (Ajouter, Modifier, Supprimer)
 @login_required
+@email_verifie_requis
 def offre_create(request):
     if request.method == 'POST':
         form = OffrePromotionForm(request.POST)
@@ -582,6 +708,7 @@ def offre_create(request):
 
 
 @login_required
+@email_verifie_requis
 def offre_edit(request, pk):
     offre = get_object_or_404(OffrePromotion, pk=pk)
     if not user_can_manage_offre(request.user, offre):

@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+{% load l10n %}<!DOCTYPE html>
 <html lang="fr">
 <head>
     <meta charset="UTF-8">
@@ -488,7 +488,7 @@
                             {% endif %}
                             <div style="grid-column: 1 / -1;">
                                 <strong>GPS :</strong> {{ spot.latitude|floatformat:4 }}, {{ spot.longitude|floatformat:4 }}
-                                <a href="https://www.google.com/maps/search/?api=1&query={{ spot.latitude }},{{ spot.longitude }}" target="_blank" rel="noopener" class="info-link">
+                                <a href="https://www.google.com/maps/search/?api=1&query={{ spot.latitude|unlocalize }},{{ spot.longitude|unlocalize }}" target="_blank" rel="noopener" class="info-link">
                                     (Ouvrir Google Maps)
                                 </a>
                             </div>

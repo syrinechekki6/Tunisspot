@@ -1,25 +1,38 @@
 import random
-from django.http import HttpResponse
+from django.core.paginator import Paginator
+from django.http import Http404, HttpResponse
 from django.shortcuts import render, get_object_or_404, redirect
+from django.urls import reverse
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.db.models import Q, Avg, Prefetch
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from .models import Lieu, Categorie, Quartier, Plat, Avis, Photo, Revendication, Signalement
 from .forms import LieuForm, PlatForm, AvisForm, PhotoForm, RevendicationForm, SignalementForm
 from events.models import Evenement, OffrePromotion
 from itineraries.models import ListeFavoris
+from users.ia_gouts import recommandations_accueil
 from users.models import Utilisateur, Notification
+from users.permissions import email_verifie_requis
 from .permissions import is_admin, is_etablissement_owner, can_manage_lieu_and_menu, admin_required
 from .services import (
+    compute_lieu_completeness,
     generate_spots_csv_bytes,
     generate_spots_json_bytes,
     generate_spots_pdf_bytes,
     generate_spots_qr_base64,
     generate_spots_qr_png_bytes,
+    get_avis_photos_menu_stats,
+    get_catalogue_stats,
     get_spots_qr_connection_info,
     get_spots_qr_target_url,
+    haversine_distance_km,
+    notify_low_rating_review,
+    process_signalement_quarantine,
     send_spot_creation_confirmation_email,
+    suggest_dynamic_crowd_level,
+    sync_lieu_budget_from_menu,
 )
 def home(request):
     top_spots = Lieu.objects.filter(statut='ACTIF').order_by('-note_moyenne')[:8]
@@ -30,7 +43,12 @@ def home(request):
     events = Evenement.objects.filter(date_fin__gte=timezone.now()).order_by('date_debut')[:4]
     total_spots = Lieu.objects.filter(statut='ACTIF').count()
 
+    recommandations = None
+    if request.user.is_authenticated:
+        recommandations = recommandations_accueil(request.user)
+
     return render(request, 'spots/home.html', {
+        'recommandations': recommandations,
         'top_spots': top_spots,
         'pepites': pepites,
         'events': events,
@@ -264,6 +282,18 @@ def spot_list(request):
         spots = spots.filter(vegetarien=True)
     if request.GET.get('acces_pmr') == '1':
         spots = spots.filter(acces_pmr=True)
+    if request.GET.get('parking') == '1':
+        spots = spots.filter(parking=True)
+    if request.GET.get('climatisation') == '1':
+        spots = spots.filter(climatisation=True)
+    if request.GET.get('halal') == '1':
+        spots = spots.filter(halal=True)
+
+    foule = (request.GET.get('foule') or '').strip()
+    if foule in {'Faible', 'Moyen', 'Élevé'}:
+        spots = spots.filter(indice_foule=foule)
+
+    catalogue_stats = get_catalogue_stats(spots_qs=spots)
 
     # Tri / Sorting (RF06)
     tri = request.GET.get('tri', 'note')
@@ -278,6 +308,31 @@ def spot_list(request):
     elif tri == 'recent':
         spots = spots.order_by('-date_creation')
 
+    ouvert_only = request.GET.get('ouvert') == '1'
+    user_lat = request.GET.get('lat')
+    user_lng = request.GET.get('lng')
+    try:
+        ref_lat = float(user_lat) if user_lat else None
+        ref_lng = float(user_lng) if user_lng else None
+    except ValueError:
+        ref_lat = ref_lng = None
+
+    spots_list = list(spots.select_related('categorie', 'quartier'))
+    if ouvert_only:
+        spots_list = [s for s in spots_list if s.est_ouvert]
+
+    for s in spots_list:
+        s.completude_score = compute_lieu_completeness(s)['score']
+        if ref_lat is not None and ref_lng is not None:
+            s.distance_km = haversine_distance_km(ref_lat, ref_lng, s.latitude, s.longitude)
+        else:
+            s.distance_km = None
+
+    if tri == 'completude':
+        spots_list.sort(key=lambda s: (-s.completude_score, -s.note_moyenne))
+    elif tri == 'proximite' and ref_lat is not None and ref_lng is not None:
+        spots_list.sort(key=lambda s: (s.distance_km if s.distance_km is not None else 9999.0, -s.note_moyenne))
+
     # Événements et Offres pour exploration unifiée
     type_filtre = request.GET.get('type', 'lieux')
     events = Evenement.objects.all().select_related('lieu', 'cree_par').order_by('-date_debut')
@@ -287,11 +342,12 @@ def spot_list(request):
         events = events.filter(Q(titre__icontains=query) | Q(description__icontains=query) | Q(lieu__nom__icontains=query))
         offres = offres.filter(Q(titre__icontains=query) | Q(description__icontains=query) | Q(lieu__nom__icontains=query) | Q(code_promo__icontains=query))
 
-    total_results = spots.count()
+    total_results = len(spots_list)
     return render(request, 'spots/spot_list.html', {
-        'spots': spots,
+        'spots': spots_list,
         'events': events,
         'offres': offres,
+        'catalogue_stats': catalogue_stats,
         'total_results': total_results,
         'total_events': events.count(),
         'total_offres': offres.count(),
@@ -302,6 +358,8 @@ def spot_list(request):
         'selected_prix': prix,
         'selected_note_min': note_min,
         'selected_tri': tri,
+        'selected_foule': foule,
+        'selected_ouvert': ouvert_only,
         'selected_pepite': pepite == '1',
         'selected_terrasse': request.GET.get('terrasse') == '1',
         'selected_vue_mer': request.GET.get('vue_mer') == '1',
@@ -309,10 +367,14 @@ def spot_list(request):
         'selected_romantique': request.GET.get('romantique') == '1',
         'selected_vegetarien': request.GET.get('vegetarien') == '1',
         'selected_acces_pmr': request.GET.get('acces_pmr') == '1',
+        'selected_parking': request.GET.get('parking') == '1',
+        'selected_climatisation': request.GET.get('climatisation') == '1',
+        'selected_halal': request.GET.get('halal') == '1',
+        'user_lat': user_lat or '',
+        'user_lng': user_lng or '',
     })
 
 def spot_detail(request, slug):
-    from django.http import Http404
     spot = get_object_or_404(Lieu, slug=slug)
     
     # Workflow de validation : un lieu EN_ATTENTE n'est visible que par son auteur et l'Admin
@@ -329,9 +391,81 @@ def spot_detail(request, slug):
     if request.user.is_authenticated:
         is_favorite = ListeFavoris.objects.filter(user=request.user, lieux=spot).exists()
 
+    tri_avis = request.GET.get('tri_avis', 'recent')
+    avis_order_map = {
+        'recent': ('-date_publication',),
+        'ancien': ('date_publication',),
+        'note_desc': ('-note', '-date_publication'),
+        'note_asc': ('note', '-date_publication'),
+        'confiance': ('-score_confiance', '-date_publication'),
+    }
+    if tri_avis not in avis_order_map:
+        tri_avis = 'recent'
+
+    if request.user.is_authenticated and (is_admin(request.user) or spot.proprietaire_id == request.user.id):
+        avis_qs = spot.avis.select_related('user').all()
+    elif request.user.is_authenticated:
+        avis_qs = spot.avis.select_related('user').filter(
+            Q(statut_moderation='APPROUVE') | Q(user=request.user)
+        )
+    else:
+        avis_qs = spot.avis.select_related('user').filter(statut_moderation='APPROUVE')
+
+    q_avis = (request.GET.get('q_avis') or '').strip()
+    if q_avis:
+        avis_qs = avis_qs.filter(Q(commentaire__icontains=q_avis) | Q(user__username__icontains=q_avis))
+
+    type_visiteur_filter = (request.GET.get('type_visiteur') or '').strip()
+    if type_visiteur_filter in {'RESIDENT', 'TOURISTE'}:
+        avis_qs = avis_qs.filter(type_visiteur=type_visiteur_filter)
+
+    note_avis_filter = (request.GET.get('note_avis') or '').strip()
+    if note_avis_filter in {'1', '2', '3', '4', '5'}:
+        avis_qs = avis_qs.filter(note=int(note_avis_filter))
+    else:
+        note_avis_filter = ''
+
+    avis_list = avis_qs.order_by(*avis_order_map[tri_avis])
+
+    # Filtrage et tri des photos
+    if request.user.is_authenticated and (is_admin(request.user) or spot.proprietaire_id == request.user.id):
+        photos_qs = spot.photos.all()
+    elif request.user.is_authenticated:
+        photos_qs = spot.photos.filter(Q(statut_moderation='APPROUVE') | Q(user=request.user))
+    else:
+        photos_qs = spot.photos.filter(statut_moderation='APPROUVE')
+
+    source_photo = (request.GET.get('source_photo') or '').strip()
+    if source_photo in {'COMMUNAUTE', 'PROPRIETAIRE', 'GOOGLE'}:
+        photos_qs = photos_qs.filter(source=source_photo)
+
+    tri_photo = request.GET.get('tri_photo', 'recent')
+    if tri_photo == 'source':
+        photos_qs = photos_qs.order_by('source', '-date_ajout')
+    else:
+        photos_qs = photos_qs.order_by('-date_ajout')
+
+    menu_avis_stats = get_avis_photos_menu_stats(spot)
+    completude = compute_lieu_completeness(spot)
+    affluence_suggeree = suggest_dynamic_crowd_level(spot)
+
+    show_five_star_notif = bool(request.session.pop('show_five_star_avis_notif', False))
+
     return render(request, 'spots/spot_detail.html', {
         'spot': spot,
         'is_favorite': is_favorite,
+        'avis_list': avis_list,
+        'photos_list': photos_qs,
+        'menu_avis_stats': menu_avis_stats,
+        'completude': completude,
+        'affluence_suggeree': affluence_suggeree,
+        'selected_tri_avis': tri_avis,
+        'q_avis': q_avis,
+        'selected_type_visiteur': type_visiteur_filter,
+        'selected_note_avis': note_avis_filter,
+        'selected_source_photo': source_photo,
+        'selected_tri_photo': tri_photo,
+        'show_five_star_notif': show_five_star_notif,
     })
 
 def random_spot(request):
@@ -454,6 +588,7 @@ def spots_qr_catalogue(request):
     })
 
 @login_required
+@email_verifie_requis
 def spot_create(request):
     if request.method == 'POST':
         form = LieuForm(request.POST)
@@ -493,6 +628,7 @@ def spot_create(request):
 
     return render(request, 'spots/spot_form.html', {'form': form, 'title': 'Proposer une nouvelle adresse à Tunis'})
 @login_required
+@email_verifie_requis
 def spot_edit(request, pk):
     lieu = get_object_or_404(Lieu, pk=pk)
     if not (request.user.is_staff or request.user.role == 'ADMIN' or lieu.proprietaire == request.user):
@@ -555,19 +691,51 @@ def can_manage_photo(user, photo):
 
 # VUE DÉDIÉE AU MENU NUMÉRIQUE DU SPOT
 def spot_menu_detail(request, slug):
-    """Accès direct et clair au menu d'un établissement précis (RF08)"""
+    """Accès direct et clair au menu d'un établissement précis (RF08) avec recherche, tri et stats."""
     spot = get_object_or_404(Lieu, slug=slug)
+    # Même règle de visibilité que la fiche : un lieu EN_ATTENTE reste réservé à son auteur et à l'Admin
+    if spot.statut == 'EN_ATTENTE' and not (is_admin(request.user) or spot.proprietaire_id == request.user.id):
+        raise Http404("Ce lieu est en attente de validation par l'administration.")
+    q_plat = (request.GET.get('q_plat') or '').strip()
+    cat_filter = (request.GET.get('categorie_plat') or '').strip()
+    prix_max_plat = (request.GET.get('prix_max_plat') or '').strip()
+    populaire_only = request.GET.get('populaire') == '1'
+    tri_plat = request.GET.get('tri_plat', 'categorie')
+
+    plats_qs = spot.plats.all()
+    if q_plat:
+        plats_qs = plats_qs.filter(Q(nom__icontains=q_plat) | Q(description__icontains=q_plat))
+    if cat_filter:
+        plats_qs = plats_qs.filter(categorie_plat=cat_filter)
+    if prix_max_plat:
+        try:
+            plats_qs = plats_qs.filter(prix__lte=float(prix_max_plat))
+        except ValueError:
+            prix_max_plat = ''
+    if populaire_only:
+        plats_qs = plats_qs.filter(est_populaire=True)
+
+    if tri_plat == 'prix_asc':
+        plats_qs = plats_qs.order_by('prix', 'nom')
+    elif tri_plat == 'prix_desc':
+        plats_qs = plats_qs.order_by('-prix', 'nom')
+    elif tri_plat == 'populaire':
+        plats_qs = plats_qs.order_by('-est_populaire', 'prix')
+    else:
+        plats_qs = plats_qs.order_by('categorie_plat', 'prix')
+
     categories = ['Spécialité Tunisienne', 'Entrée', 'Plat principal', 'Dessert', 'Boisson']
     menu_par_cat = {}
     for cat in categories:
-        plats = spot.plats.filter(categorie_plat=cat)
+        plats = plats_qs.filter(categorie_plat=cat)
         if plats.exists():
             menu_par_cat[cat] = plats
-    autres = spot.plats.exclude(categorie_plat__in=categories)
+    autres = plats_qs.exclude(categorie_plat__in=categories)
     if autres.exists():
         menu_par_cat['Autres délices'] = autres
 
     can_manage = can_manage_lieu_menu(request.user, spot)
+    menu_stats = get_avis_photos_menu_stats(spot)
 
     # Incrémenter les stats de vue du menu
     stat, _ = spot.statistiques.get_or_create(date_stat=timezone.now().date())
@@ -578,10 +746,18 @@ def spot_menu_detail(request, slug):
         'spot': spot,
         'menu_par_cat': menu_par_cat,
         'can_manage': can_manage,
+        'menu_stats': menu_stats,
+        'plat_categories': Plat.CATEGORIE_PLAT_CHOICES,
+        'q_plat': q_plat,
+        'selected_cat_plat': cat_filter,
+        'prix_max_plat': prix_max_plat,
+        'populaire_only': populaire_only,
+        'selected_tri_plat': tri_plat,
     })
 
 # CRUD PLATS / MENUS NUMÉRIQUES
 @login_required
+@email_verifie_requis
 def plat_create(request, lieu_id):
     lieu = get_object_or_404(Lieu, pk=lieu_id)
     if not can_manage_lieu_menu(request.user, lieu):
@@ -594,6 +770,7 @@ def plat_create(request, lieu_id):
             plat = form.save(commit=False)
             plat.lieu = lieu
             plat.save()
+            sync_lieu_budget_from_menu(lieu)
             messages.success(request, f"Le plat '{plat.nom}' a été ajouté au menu de {lieu.nom}.")
             return redirect('spots:spot_detail', slug=lieu.slug)
     else:
@@ -602,6 +779,7 @@ def plat_create(request, lieu_id):
     return render(request, 'spots/plat_form.html', {'form': form, 'lieu': lieu, 'title': f"Ajouter un plat au menu de {lieu.nom}"})
 
 @login_required
+@email_verifie_requis
 def plat_edit(request, pk):
     plat = get_object_or_404(Plat, pk=pk)
     if not can_manage_lieu_menu(request.user, plat.lieu):
@@ -612,6 +790,7 @@ def plat_edit(request, pk):
         form = PlatForm(request.POST, instance=plat)
         if form.is_valid():
             form.save()
+            sync_lieu_budget_from_menu(plat.lieu)
             messages.success(request, f"Le plat '{plat.nom}' a été mis à jour avec succès.")
             return redirect('spots:spot_detail', slug=plat.lieu.slug)
     else:
@@ -626,10 +805,12 @@ def plat_delete(request, pk):
         messages.error(request, "Permission refusée : vous ne pouvez pas supprimer ce plat.")
         return redirect('spots:spot_detail', slug=plat.lieu.slug)
 
-    lieu_slug = plat.lieu.slug
+    lieu = plat.lieu
+    lieu_slug = lieu.slug
     if request.method == 'POST':
         nom = plat.nom
         plat.delete()
+        sync_lieu_budget_from_menu(lieu)
         messages.success(request, f"Le plat '{nom}' a été supprimé du menu.")
         return redirect('spots:spot_detail', slug=lieu_slug)
 
@@ -637,8 +818,21 @@ def plat_delete(request, pk):
 
 # CRUD AVIS (AVEC MODIFICATION ET SUPPRESSION)
 @login_required
+@email_verifie_requis
 def avis_create(request, lieu_id):
     lieu = get_object_or_404(Lieu, pk=lieu_id)
+    existing_avis = Avis.objects.filter(
+        lieu=lieu,
+        user=request.user,
+        statut_moderation__in=['APPROUVE', 'EN_ATTENTE'],
+    ).first()
+    if existing_avis:
+        messages.info(
+            request,
+            f"Vous avez déjà publié un avis sur {lieu.nom}. Vous pouvez le mettre à jour directement ici."
+        )
+        return redirect('spots:avis_edit', pk=existing_avis.pk)
+
     if request.method == 'POST':
         form = AvisForm(request.POST)
         if form.is_valid():
@@ -653,35 +847,113 @@ def avis_create(request, lieu_id):
 
             Notification.objects.create(
                 user=request.user,
-                titre="Avis publié !",
-                message=f"Merci pour votre évaluation de {lieu.nom}. Vous remportez +15 points !",
+                titre="Wow ! 5 étoiles ! 🎉" if avis.note == 5 else "Avis publié !",
+                message=(
+                    f"Merci pour votre excellente évaluation de {lieu.nom} ! (+15 points)"
+                    if avis.note == 5
+                    else f"Merci pour votre évaluation de {lieu.nom}. Vous remportez +15 points !"
+                ),
                 lien=f"/spot/{lieu.slug}/"
             )
 
-            messages.success(request, "Votre avis a été publié avec succès ! (+15 points)")
+            notify_low_rating_review(avis)
+
+            if avis.note == 5:
+                request.session['show_five_star_avis_notif'] = True
+            else:
+                messages.success(request, "Votre avis a été publié avec succès ! (+15 points)")
             return redirect('spots:spot_detail', slug=lieu.slug)
+        if not getattr(form, 'hostile_words_detected', None):
+            messages.error(request, "La publication de votre avis a été bloquée. Veuillez modifier votre commentaire et réessayer.")
     else:
         form = AvisForm()
 
     return render(request, 'spots/avis_form.html', {'form': form, 'lieu': lieu, 'title': f"Noter {lieu.nom}"})
 
+def _get_safe_next_url(request, fallback_url):
+    next_url = (request.POST.get('next') or request.GET.get('next') or '').strip()
+    if next_url and url_has_allowed_host_and_scheme(
+        next_url,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        return next_url
+    return fallback_url
+
+
 @login_required
+def avis_history(request):
+    """Historique des avis publiés par l'utilisateur connecté."""
+    all_user_avis = Avis.objects.filter(user=request.user)
+    total_avis = all_user_avis.count()
+    avg_val = all_user_avis.aggregate(avg=Avg('note'))['avg']
+    note_moyenne = round(avg_val, 1) if avg_val is not None else 0.0
+    total_cinq_etoiles = all_user_avis.filter(note=5).count()
+
+    avis_qs = (
+        all_user_avis
+        .select_related('lieu', 'lieu__categorie', 'lieu__quartier')
+        .prefetch_related('versions')
+        .order_by('-date_publication')
+    )
+
+    query = (request.GET.get('q') or '').strip()
+    if query:
+        avis_qs = avis_qs.filter(lieu__nom__icontains=query)
+
+    selected_note = (request.GET.get('note') or '').strip()
+    if selected_note in {'1', '2', '3', '4', '5'}:
+        avis_qs = avis_qs.filter(note=int(selected_note))
+    else:
+        selected_note = ''
+
+    paginator = Paginator(avis_qs, 6)
+    page_obj = paginator.get_page(request.GET.get('page'))
+
+    return render(request, 'spots/avis_history.html', {
+        'page_obj': page_obj,
+        'avis_list': page_obj.object_list,
+        'total_avis': total_avis,
+        'note_moyenne': note_moyenne,
+        'total_cinq_etoiles': total_cinq_etoiles,
+        'query': query,
+        'selected_note': selected_note,
+        'filtered_count': paginator.count,
+    })
+
+
+@login_required
+@email_verifie_requis
 def avis_edit(request, pk):
     avis = get_object_or_404(Avis, pk=pk)
     if not can_manage_avis(request.user, avis):
         messages.error(request, "Vous ne pouvez modifier que vos propres avis.")
         return redirect('spots:spot_detail', slug=avis.lieu.slug)
 
+    default_url = reverse('spots:spot_detail', kwargs={'slug': avis.lieu.slug})
+    next_url = _get_safe_next_url(request, default_url)
+
     if request.method == 'POST':
+        previous_note = avis.note
         form = AvisForm(request.POST, instance=avis)
         if form.is_valid():
             avis = form.save()
+            if previous_note >= 2 and avis.note < 2:
+                notify_low_rating_review(avis)
             messages.success(request, "Votre avis a été mis à jour avec succès.")
-            return redirect('spots:spot_detail', slug=avis.lieu.slug)
+            return redirect(next_url)
+        if not getattr(form, 'hostile_words_detected', None):
+            messages.error(request, "La mise à jour de votre avis a été bloquée. Veuillez modifier votre commentaire et réessayer.")
     else:
         form = AvisForm(instance=avis)
 
-    return render(request, 'spots/avis_form.html', {'form': form, 'lieu': avis.lieu, 'title': f"Modifier mon avis sur {avis.lieu.nom}", 'is_edit': True})
+    return render(request, 'spots/avis_form.html', {
+        'form': form,
+        'lieu': avis.lieu,
+        'title': f"Modifier mon avis sur {avis.lieu.nom}",
+        'is_edit': True,
+        'next_url': next_url,
+    })
 
 @login_required
 def avis_delete(request, pk):
@@ -691,16 +963,20 @@ def avis_delete(request, pk):
         return redirect('spots:spot_detail', slug=avis.lieu.slug)
 
     lieu = avis.lieu
+    default_url = reverse('spots:spot_detail', kwargs={'slug': lieu.slug})
+    next_url = _get_safe_next_url(request, default_url)
+
     if request.method == 'POST':
         avis.delete()
         lieu.calculer_note_moyenne()
         messages.success(request, "Votre avis a été supprimé.")
-        return redirect('spots:spot_detail', slug=lieu.slug)
+        return redirect(next_url)
 
-    return render(request, 'spots/avis_confirm_delete.html', {'avis': avis})
+    return render(request, 'spots/avis_confirm_delete.html', {'avis': avis, 'next_url': next_url})
 
 # CRUD PHOTOS DE LA COMMUNAUTÉ ET DU PROPRIÉTAIRE
 @login_required
+@email_verifie_requis
 def photo_create(request, lieu_id):
     lieu = get_object_or_404(Lieu, pk=lieu_id)
     if request.method == 'POST':
@@ -711,14 +987,22 @@ def photo_create(request, lieu_id):
             photo.user = request.user
             if lieu.proprietaire == request.user:
                 photo.source = 'PROPRIETAIRE'
+                photo.statut_moderation = 'APPROUVE'
             else:
                 photo.source = 'COMMUNAUTE'
+                if is_admin(request.user) or getattr(request.user, 'est_guide_local', False):
+                    photo.statut_moderation = 'APPROUVE'
+                else:
+                    photo.statut_moderation = 'EN_ATTENTE'
             photo.save()
 
             request.user.points += 10
             request.user.save(update_fields=['points'])
 
-            messages.success(request, f"Votre photo pour {lieu.nom} a été ajoutée avec succès ! (+10 points)")
+            if photo.statut_moderation == 'APPROUVE':
+                messages.success(request, f"Votre photo pour {lieu.nom} a été ajoutée et publiée ! (+10 points)")
+            else:
+                messages.info(request, f"Votre photo pour {lieu.nom} a été ajoutée et est en attente de modération (+10 points).")
             return redirect('spots:spot_detail', slug=lieu.slug)
     else:
         form = PhotoForm()
@@ -726,6 +1010,7 @@ def photo_create(request, lieu_id):
     return render(request, 'spots/photo_form.html', {'form': form, 'lieu': lieu, 'title': f"Ajouter une photo de {lieu.nom}"})
 
 @login_required
+@email_verifie_requis
 def photo_edit(request, pk):
     photo = get_object_or_404(Photo, pk=pk)
     if not can_manage_photo(request.user, photo):
@@ -760,8 +1045,22 @@ def photo_delete(request, pk):
 
 # REVENDICATION DE FICHE PROPRIÉTAIRE (RF30)
 @login_required
+@email_verifie_requis
 def claim_spot(request, lieu_id):
     lieu = get_object_or_404(Lieu, pk=lieu_id)
+    if lieu.proprietaire_id == request.user.id:
+        messages.info(request, f"Vous êtes déjà le propriétaire enregistré de {lieu.nom}.")
+        return redirect('spots:spot_detail', slug=lieu.slug)
+
+    pending_existing = Revendication.objects.filter(
+        lieu=lieu,
+        user=request.user,
+        statut='EN_ATTENTE',
+    ).exists()
+    if pending_existing:
+        messages.warning(request, f"Vous avez déjà une demande de revendication en cours pour {lieu.nom}.")
+        return redirect('spots:spot_detail', slug=lieu.slug)
+
     if request.method == 'POST':
         form = RevendicationForm(request.POST)
         if form.is_valid():
@@ -779,17 +1078,31 @@ def claim_spot(request, lieu_id):
 # SIGNALEMENT D'UN SPOT OU CONTENU (RF22)
 def signalement_create(request, lieu_id):
     lieu = get_object_or_404(Lieu, pk=lieu_id)
+    avis_id = request.GET.get('avis_id') or request.POST.get('avis_id')
+    target_avis = None
+    if avis_id and str(avis_id).isdecimal():
+        target_avis = Avis.objects.filter(pk=avis_id, lieu=lieu).first()
+
     if request.method == 'POST':
         form = SignalementForm(request.POST)
         if form.is_valid():
             sig = form.save(commit=False)
             sig.lieu = lieu
+            sig.avis = target_avis
             if request.user.is_authenticated:
                 sig.user = request.user
             sig.save()
-            messages.success(request, "Merci pour votre signalement. Notre équipe de modération va vérifier l'information.")
+            quarantined = process_signalement_quarantine(sig)
+            if quarantined:
+                messages.warning(
+                    request,
+                    "Merci pour votre signalement. Cet avis a atteint le seuil critique et a été suspendu pour modération."
+                )
+            else:
+                messages.success(request, "Merci pour votre signalement. Notre équipe de modération va vérifier l'information.")
             return redirect('spots:spot_detail', slug=lieu.slug)
     else:
-        form = SignalementForm()
+        initial = {'motif': 'SPAM_AVIS'} if target_avis else {}
+        form = SignalementForm(initial=initial)
 
-    return render(request, 'spots/signalement_form.html', {'form': form, 'lieu': lieu})
+    return render(request, 'spots/signalement_form.html', {'form': form, 'lieu': lieu, 'target_avis': target_avis})

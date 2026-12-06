@@ -1,0 +1,61 @@
+{% extends 'base.html' %}
+
+{% block title %}Mes recommandations - TunisSpot{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-slate-200">
+            <h1 class="text-xl font-black text-slate-900 mb-1"><i class="fa-solid fa-wand-magic-sparkles text-teal-600 mr-2"></i>Mon profil de goûts</h1>
+            <p class="text-xs text-slate-500 mb-4">Décrivez vos envies avec vos mots, en français ou en anglais. L'analyse se fait sur nos serveurs, sans service externe.</p>
+            <form method="POST" class="space-y-3">
+                {% csrf_token %}
+                <label for="{{ form.description_libre.id_for_label }}" class="block text-xs font-bold text-slate-700 uppercase">Ce que j'aime, ce que j'évite</label>
+                {{ form.description_libre }}
+                {% for erreur in form.description_libre.errors %}<p class="text-[11px] text-rose-600 font-semibold">{{ erreur }}</p>{% endfor %}
+                <button type="submit" class="w-full py-2.5 bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs rounded-xl shadow transition">Analyser mes goûts</button>
+            </form>
+        </div>
+
+        <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-slate-200">
+            <h2 class="text-lg font-black text-slate-900 mb-4">Ce que l'IA a compris</h2>
+            {% if preference.profil_ia %}
+            <form method="POST" action="{% url 'users:retirer_gout' %}" class="space-y-4 text-xs">
+                {% csrf_token %}
+                <div>
+                    <p class="font-bold text-slate-700 uppercase mb-2">J'aime</p>
+                    {% for g in profil.aime %}<button name="code" value="{{ g.code }}" title="Retirer ce critère" class="inline-flex items-center mr-1 mb-1.5 px-2.5 py-1 rounded-full bg-teal-100 text-teal-800 font-bold hover:bg-teal-200">{{ g.libelle }} <span class="font-normal ml-1">{{ g.confiance }} %</span><i class="fa-solid fa-xmark ml-1.5"></i></button>{% empty %}<span class="text-slate-400">Aucun critère reconnu</span>{% endfor %}
+                </div>
+                {% if profil.evite %}
+                <div>
+                    <p class="font-bold text-slate-700 uppercase mb-2">J'évite</p>
+                    {% for g in profil.evite %}<button name="code" value="{{ g.code }}" title="Retirer ce critère" class="inline-flex items-center mr-1 mb-1.5 px-2.5 py-1 rounded-full bg-rose-100 text-rose-800 font-bold hover:bg-rose-200">{{ g.libelle }} <span class="font-normal ml-1">{{ g.confiance }} %</span><i class="fa-solid fa-xmark ml-1.5"></i></button>{% endfor %}
+                </div>
+                {% endif %}
+                {% if profil.budget %}<p><b class="text-slate-700">Budget :</b> {{ profil.budget }} DT</p>{% endif %}
+                {% if profil.quartiers %}<p><b class="text-slate-700">Quartiers :</b> {{ profil.quartiers|join:", " }}</p>{% endif %}
+                <p class="text-slate-400">Le pourcentage est la confiance du modèle. Une erreur ? Cliquez sur le critère pour le retirer, ou reformulez.</p>
+            </form>
+            {% else %}
+            <p class="text-sm text-slate-500">Rien pour l'instant. Décrivez vos goûts pour obtenir des suggestions plus précises.</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <section>
+        {% if resultat is None %}
+        <p class="bg-amber-50 border border-amber-200 text-amber-800 text-sm rounded-2xl p-4">Les recommandations sont momentanément indisponibles.</p>
+        {% else %}
+        <h2 class="text-2xl font-black text-slate-900">{% if resultat.personnalise %}Recommandés pour vous{% else %}Lieux les mieux notés{% endif %}</h2>
+        <p class="text-sm text-slate-500 mt-1 mb-6">
+            {% if resultat.personnalise %}D'après {{ resultat.sources|join:" et " }}. Les lieux déjà notés ou en favoris ne sont pas répétés.
+            {% else %}Ces lieux ne sont pas encore personnalisés : décrivez vos goûts, ajoutez des favoris ou publiez des avis.{% endif %}
+        </p>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {% for lieu in resultat.lieux %}{% include 'partials/carte_recommandation.html' %}{% empty %}
+            <p class="text-sm text-slate-500 md:col-span-3">Aucun nouveau lieu à vous proposer pour le moment.</p>{% endfor %}
+        </div>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}

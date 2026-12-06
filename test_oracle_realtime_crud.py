@@ -44,7 +44,7 @@ def test_full_crud_realtime_sync():
         'username': username_test,
         'nom': 'Utilisateur Test Oracle',
         'email': 'oracle_test@tunisspot.tn',
-        'role': 'TOURISTE',
+        'role': 'VISITEUR',
         'langue': 'FR',
         'password1': 'Azerty1234!',
         'password2': 'Azerty1234!',

@@ -4,20 +4,24 @@ workflow de validation de lieu, module transport GPS et photos de profil.
 """
 import os
 import io
+import tempfile
 import django
 from PIL import Image
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'tunisspot.settings')
+os.environ['DJANGO_TEST'] = '1'  # ni Oracle ni tunnel public pendant les tests
+os.environ['EMAIL_HOST_USER'] = ''
 django.setup()
 
-from django.test import Client, TestCase
+from django.test import Client, TestCase, override_settings
 from users.models import Utilisateur, Notification
 from users.forms import InscriptionForm, ProfilUpdateForm
 from spots.models import Lieu, Categorie, Quartier, Plat
-from transports.models import TrajetHistorique
+from transports.models import MoyenTransport, TrajetHistorique
 
+@override_settings(MEDIA_ROOT=tempfile.mkdtemp(prefix='tunisspot_test_'))
 class ArchitectureRBACWorkflowTest(TestCase):
     def setUp(self):
         self.client = Client()
@@ -220,7 +224,7 @@ class ArchitectureRBACWorkflowTest(TestCase):
         print("[OK] Création par Admin publiée immédiatement en statut ACTIF")
 
         # 4. Décision Admin : Accepter le lieu en attente
-        resp_accept = self.client.get(reverse('dashboard:admin_valider_lieu', args=[lieu_pending.id, 'accepter']), follow=True)
+        resp_accept = self.client.post(reverse('dashboard:admin_valider_lieu', args=[lieu_pending.id, 'accepter']), follow=True)
         lieu_pending.refresh_from_db()
         self.assertEqual(lieu_pending.statut, 'ACTIF', "Après acceptation Admin, le lieu doit être ACTIF !")
         
@@ -246,7 +250,7 @@ class ArchitectureRBACWorkflowTest(TestCase):
         self.assertIsNotNone(lieu_to_reject)
 
         self.client.force_login(self.admin_user)
-        self.client.get(reverse('dashboard:admin_valider_lieu', args=[lieu_to_reject.id, 'refuser']), follow=True)
+        self.client.post(reverse('dashboard:admin_valider_lieu', args=[lieu_to_reject.id, 'refuser']), follow=True)
         lieu_deleted = Lieu.objects.filter(nom='Lieu À Refuser').first()
         self.assertIsNone(lieu_deleted, "Un lieu refusé par l'Admin doit être supprimé automatiquement !")
         print("[OK] Refus validé : suppression automatique de l'entité et notification de refus")
@@ -254,7 +258,8 @@ class ArchitectureRBACWorkflowTest(TestCase):
     def test_05_transport_gps_and_coordinates_storage(self):
         print("\n--- 5. TEST MODULE TRANSPORT & GÉOLOCALISATION GPS ---")
         self.client.force_login(self.visiteur_user)
-        
+        MoyenTransport.objects.create(nom='TGM')
+
         # Envoi de coordonnées GPS arbitraires départ et arrivée
         dep_lat = 36.8065
         dep_lng = 10.1815

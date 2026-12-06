@@ -1,6 +1,7 @@
 import random
 from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib.auth.decorators import login_required
+from users.permissions import email_verifie_requis
 from django.contrib import messages
 from django.utils import timezone
 from spots.models import Lieu
@@ -20,6 +21,10 @@ def itinerary_detail(request, lien_partage):
         'etapes': etapes,
     })
 
+def nom_quartier(lieu):
+    """Le quartier d'un lieu est facultatif."""
+    return lieu.quartier.nom if lieu.quartier else 'Grand Tunis'
+
 def generator(request):
     """FONCTION UNIQUE : « Générateur de Journée Parfaite » (RF16)"""
     programme_genere = None
@@ -27,15 +32,20 @@ def generator(request):
     budget_choisi = request.GET.get('budget', 'MOYEN')
     ambiance_choisie = request.GET.get('ambiance', 'ROMANTIQUE')
 
+    spots_pool = []
     if request.GET.get('generate') == '1':
-        spots_pool = list(Lieu.objects.filter(statut='ACTIF'))
+        spots_pool = list(Lieu.objects.filter(statut='ACTIF').select_related('categorie', 'quartier'))
+        if not spots_pool:
+            messages.info(request, "Aucun lieu n'est encore publié : impossible de générer un programme.")
+
+    if spots_pool:
         
         if ambiance_choisie == 'ROMANTIQUE':
-            candidats = [s for s in spots_pool if s.ambiance_romantique or s.vue_mer or s.quartier.nom in ['Sidi Bou Saïd', 'Gammarth', 'La Marsa']]
+            candidats = [s for s in spots_pool if s.ambiance_romantique or s.vue_mer or nom_quartier(s) in ['Sidi Bou Saïd', 'Gammarth', 'La Marsa']]
         elif ambiance_choisie == 'CULTURE':
-            candidats = [s for s in spots_pool if s.categorie.slug in ['culture'] or s.quartier.nom in ['Médina de Tunis', 'Carthage']]
+            candidats = [s for s in spots_pool if s.categorie.slug in ['culture'] or nom_quartier(s) in ['Médina de Tunis', 'Carthage']]
         elif ambiance_choisie == 'DETENTE':
-            candidats = [s for s in spots_pool if s.vue_mer or s.terrasse or s.quartier.nom in ['La Marsa', 'Sidi Bou Saïd']]
+            candidats = [s for s in spots_pool if s.vue_mer or s.terrasse or nom_quartier(s) in ['La Marsa', 'Sidi Bou Saïd']]
         else:
             candidats = [s for s in spots_pool if s.categorie.slug in ['restaurants', 'cafes']]
 
@@ -72,6 +82,7 @@ def generator(request):
 
 # CRUD ITINÉRAIRES (Ajouter, Modifier, Supprimer)
 @login_required
+@email_verifie_requis
 def itinerary_create(request):
     if request.method == 'POST':
         form = ItineraireForm(request.POST)
@@ -91,6 +102,7 @@ def itinerary_create(request):
     return render(request, 'itineraries/itinerary_form.html', {'form': form, 'title': 'Créer un itinéraire personnalisé'})
 
 @login_required
+@email_verifie_requis
 def itinerary_edit(request, pk):
     itin = get_object_or_404(Itineraire, pk=pk)
     if itin.user != request.user and not (request.user.is_staff or request.user.role == 'ADMIN'):
@@ -124,12 +136,13 @@ def itinerary_delete(request, pk):
     return render(request, 'itineraries/itinerary_confirm_delete.html', {'itineraire': itin})
 
 @login_required
+@email_verifie_requis
 def create_with_spot(request, spot_id):
     spot = get_object_or_404(Lieu, pk=spot_id)
     itin = Itineraire.objects.create(
         user=request.user,
         titre=f"Sortie à {spot.nom} et alentours",
-        description=f"Itinéraire incluant {spot.nom} ({spot.quartier.nom}).",
+        description=f"Itinéraire incluant {spot.nom} ({nom_quartier(spot)}).",
         budget=spot.prix_moyen + 20,
         duree_totale=180
     )
@@ -207,6 +220,7 @@ def toggle_favorite(request, spot_id):
 
 # SORTIES DE GROUPE & VOTES (Module 5)
 @login_required
+@email_verifie_requis
 def group_trips(request):
     sorties = SortieGroupe.objects.filter(createur=request.user).order_by('-date_sortie')
     if request.method == 'POST':
