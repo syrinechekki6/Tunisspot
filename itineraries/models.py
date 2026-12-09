@@ -37,6 +37,11 @@ class Itineraire(models.Model):
         ('TAXI', 'Taxi / VTC'),
         ('PIED', 'Tout à pied'),
     )
+    STATUT_CHOICES = (
+        ('BROUILLON', 'Brouillon'),
+        ('PUBLIE', 'Publié'),
+        ('ARCHIVE', 'Archivé'),
+    )
 
     user = models.ForeignKey(Utilisateur, on_delete=models.CASCADE, related_name='itineraires')
     titre = models.CharField(max_length=200)
@@ -45,6 +50,7 @@ class Itineraire(models.Model):
     budget = models.FloatField(default=50.0, help_text="Budget prévisionnel en Dinars Tunisiens")
     duree_totale = models.IntegerField(default=180, help_text="Durée totale estimée en minutes")
     mode_transport = models.CharField(max_length=30, choices=MODE_TRANSPORT_CHOICES, default='MIXTE')
+    statut = models.CharField(max_length=20, choices=STATUT_CHOICES, default='PUBLIE')
     lien_partage = models.CharField(max_length=64, unique=True, blank=True)
     est_public = models.BooleanField(default=True)
     date_creation = models.DateTimeField(default=timezone.now)
@@ -77,6 +83,7 @@ class Etape(models.Model):
     )
     itineraire = models.ForeignKey(Itineraire, on_delete=models.CASCADE, related_name='etapes')
     lieu = models.ForeignKey(Lieu, on_delete=models.CASCADE, related_name='etapes_itineraire')
+    evenement = models.ForeignKey('events.Evenement', on_delete=models.SET_NULL, null=True, blank=True, related_name='etapes_itineraire')
     ordre = models.IntegerField(default=1)
     heure_arrivee = models.TimeField(blank=True, null=True)
     duree_visite = models.IntegerField(default=60, help_text="Durée passée sur place en minutes")

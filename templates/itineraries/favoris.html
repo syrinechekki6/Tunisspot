@@ -11,11 +11,22 @@
 
     {% for liste in listes %}
     <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-slate-200 mb-8">
-        <div class="flex items-center justify-between pb-4 border-b border-slate-100 mb-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-slate-100 mb-6 gap-3">
             <h2 class="text-xl font-black text-slate-900 flex items-center">
                 <i class="fa-solid fa-heart text-rose-500 mr-2"></i> {{ liste.nom }} ({{ liste.lieux.count }})
             </h2>
-            <span class="text-xs font-bold text-slate-400">{{ liste.get_visibilite_display }}</span>
+            <div class="flex items-center space-x-3">
+                <span class="text-xs font-bold text-slate-400">{{ liste.get_visibilite_display }}</span>
+                {% if liste.lieux.count > 0 %}
+                <form action="{% url 'itineraries:favoris_to_itinerary' liste.id %}" method="POST" class="inline">
+                    {% csrf_token %}
+                    <button type="submit" class="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold rounded-xl shadow transition flex items-center space-x-1.5">
+                        <i class="fa-solid fa-route"></i>
+                        <span>Convertir en itinéraire</span>
+                    </button>
+                </form>
+                {% endif %}
+            </div>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -41,10 +52,21 @@
                         <p class="text-xs text-slate-500 mt-1"><i class="fa-solid fa-location-dot mr-1"></i> {{ spot.quartier.nom }}</p>
                     </div>
                 </div>
-                <div class="p-4 pt-0">
+                <div class="p-4 pt-0 space-y-2">
                     <a href="{% url 'spots:spot_detail' spot.slug %}" class="w-full block py-2 bg-slate-900 hover:bg-teal-600 text-white text-xs font-bold rounded-xl text-center transition">
                         Voir la fiche
                     </a>
+                    {% if mes_itineraires %}
+                    <form action="{% url 'itineraries:add_favorite_to_itinerary' spot.id %}" method="POST" class="flex items-center space-x-1.5">
+                        {% csrf_token %}
+                        <select name="itineraire_id" class="flex-1 px-2 py-1.5 text-[11px] bg-white border border-slate-200 rounded-lg">
+                            {% for it in mes_itineraires %}
+                            <option value="{{ it.id }}">{{ it.titre|truncatechars:25 }}</option>
+                            {% endfor %}
+                        </select>
+                        <button type="submit" class="px-2.5 py-1.5 bg-teal-50 hover:bg-teal-600 hover:text-white text-teal-700 text-[11px] font-bold rounded-lg transition">+ Étape</button>
+                    </form>
+                    {% endif %}
                 </div>
             </div>
             {% empty %}

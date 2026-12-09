@@ -18,7 +18,71 @@
     </div>
 </div>
 
-<div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 -mt-8">
+<div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 -mt-8 space-y-8">
+    <!-- AI CONVERSATIONAL RAG ASSISTANT (IA-3) -->
+    <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-xl border border-indigo-100 text-slate-800">
+        <div class="flex items-center justify-between mb-3">
+            <div class="flex items-center space-x-2">
+                <span class="w-8 h-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center text-sm"><i class="fa-solid fa-robot"></i></span>
+                <div>
+                    <h2 class="text-base font-black text-slate-900">Assistant IA Conversationnel (RAG Local + Météo)</h2>
+                    <p class="text-xs text-slate-500">Décrivez votre sortie idéale en langage naturel : l'IA analyse vos envies, la météo à Tunis et les vrais lieux de la base.</p>
+                </div>
+            </div>
+        </div>
+        <form action="{% url 'itineraries:generator' %}" method="GET" class="flex flex-col sm:flex-row gap-3">
+            <input type="text" name="prompt_ia" value="{{ prompt_ia|default:'' }}" placeholder="Ex: Une après-midi calme vue mer à Sidi Bou Saïd pour 40 DT..." class="flex-1 px-4 py-3 text-sm bg-slate-50 border border-slate-200 rounded-2xl focus:outline-none focus:border-indigo-500">
+            <button type="submit" class="px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs rounded-2xl shadow transition flex items-center justify-center space-x-2">
+                <i class="fa-solid fa-sparkles"></i>
+                <span>Générer avec l'IA</span>
+            </button>
+        </form>
+
+        {% if rag_result %}
+        <div class="mt-6 pt-6 border-t border-slate-100 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-2 text-xs font-bold">
+                    <span class="px-3 py-1 rounded-full bg-sky-50 text-sky-700 border border-sky-200">
+                        🌤️ Tunis : {{ rag_result.weather.temp_c }}°C — {{ rag_result.weather.label }}
+                    </span>
+                    <span class="px-3 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+                        💰 Budget estimé : ~{{ rag_result.total_budget }} DT
+                    </span>
+                    <span class="px-3 py-1 rounded-full bg-teal-50 text-teal-700 border border-teal-200">
+                        ⏱️ {{ rag_result.total_duration_min }} min • {{ rag_result.total_distance_km }} km
+                    </span>
+                </div>
+                <form action="{% url 'itineraries:generator_save' %}" method="POST">
+                    {% csrf_token %}
+                    <input type="hidden" name="titre" value="Sortie IA : {{ prompt_ia|truncatechars:45 }}">
+                    <input type="hidden" name="ambiance" value="IA Personnalisée">
+                    <input type="hidden" name="budget_dt" value="{{ rag_result.total_budget }}">
+                    {% for st in rag_result.steps %}
+                    <input type="hidden" name="spot_ids" value="{{ st.spot.id }}">
+                    {% endfor %}
+                    <button type="submit" class="px-4 py-2 bg-slate-900 hover:bg-indigo-600 text-white font-bold text-xs rounded-xl shadow transition">
+                        💾 Enregistrer cet itinéraire IA
+                    </button>
+                </form>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {% for st in rag_result.steps %}
+                <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex items-start space-x-3">
+                    <div class="w-8 h-8 rounded-xl bg-indigo-600 text-white font-black text-xs flex items-center justify-center flex-shrink-0">{{ st.ordre }}</div>
+                    <div class="flex-1 min-w-0">
+                        <span class="text-[11px] font-bold text-indigo-600">{{ st.moment }} • {{ st.duree_min }} min</span>
+                        <a href="{% url 'spots:spot_detail' st.spot.slug %}" class="block font-bold text-slate-900 text-sm hover:text-indigo-600 truncate">{{ st.spot.nom }}</a>
+                        <p class="text-xs text-slate-500">{{ st.spot.quartier.nom|default:"Grand Tunis" }} • ~{{ st.spot.prix_moyen }} DT</p>
+                        <p class="text-[11px] text-slate-400 mt-1">Trajet : {{ st.duree_trajet }} min ({{ st.mode }}, {{ st.distance_km }} km)</p>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
     <!-- GENERATOR FORM -->
     <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-xl border border-slate-200 text-slate-800">
         <form action="{% url 'itineraries:generator' %}" method="GET" class="space-y-6">
@@ -126,10 +190,18 @@
                 <span class="text-xs font-bold text-teal-600 uppercase tracking-wider">Votre programme sur-mesure</span>
                 <h2 class="text-2xl font-black text-slate-900 mt-1">Votre Journée de Rêve à Tunis</h2>
             </div>
-            <a href="{% url 'itineraries:itinerary_create' %}" class="px-5 py-2.5 bg-slate-900 hover:bg-teal-600 text-white font-bold text-xs rounded-xl shadow transition flex items-center space-x-2">
-                <i class="fa-solid fa-bookmark"></i>
-                <span>Enregistrer cet itinéraire</span>
-            </a>
+            <form action="{% url 'itineraries:generator_save' %}" method="POST">
+                {% csrf_token %}
+                <input type="hidden" name="ambiance" value="{{ ambiance_choisie }}">
+                <input type="hidden" name="budget" value="{{ budget_choisi }}">
+                {% for etape in programme_genere %}
+                <input type="hidden" name="spot_ids" value="{{ etape.spot.id }}">
+                {% endfor %}
+                <button type="submit" class="px-5 py-2.5 bg-slate-900 hover:bg-teal-600 text-white font-bold text-xs rounded-xl shadow transition flex items-center space-x-2">
+                    <i class="fa-solid fa-bookmark"></i>
+                    <span>Enregistrer cet itinéraire</span>
+                </button>
+            </form>
         </div>
 
         <!-- Step-by-step Timeline -->
@@ -153,7 +225,7 @@
                                 {{ etape.spot.nom }}
                             </a>
                             <p class="text-xs text-slate-500 mt-0.5">
-                                <i class="fa-solid fa-location-dot text-teal-500 mr-1"></i> {{ etape.spot.quartier.nom }} • {{ etape.spot.fourchette_prix }}
+                                <i class="fa-solid fa-location-dot text-teal-500 mr-1"></i> {{ etape.spot.quartier.nom|default:"Grand Tunis" }} • {{ etape.spot.fourchette_prix }}
                             </p>
                             <p class="text-xs text-slate-700 font-medium mt-2">
                                 👉 {{ etape.action }}

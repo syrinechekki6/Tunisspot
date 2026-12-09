@@ -66,6 +66,10 @@
             <span class="px-3 py-1 rounded-xl bg-white text-slate-950 font-black">
                 {% if event.prix == 0 %}Entrée Gratuite{% else %}{{ event.prix }} DT / billet{% endif %}
             </span>
+            <a href="{% url 'itineraries:add_event_to_itinerary' event.id %}" class="px-4 py-1.5 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 font-bold text-xs shadow transition inline-flex items-center space-x-1.5">
+                <i class="fa-solid fa-route"></i>
+                <span>Planifier dans un itinéraire</span>
+            </a>
         </div>
     </div>
 </div>

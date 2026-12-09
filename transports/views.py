@@ -91,7 +91,8 @@ def comparator(request):
         moyens = MoyenTransport.objects.all()
         for m in moyens:
             vitesse = max(m.vitesse_moyenne_kmh, 4.0)
-            duree_minutes = int((distance_km / vitesse) * 60) + (5 if m.nom in ['TGM', 'Métro léger'] else 2)
+            est_rail = 'tgm' in m.nom.lower() or 'métro' in m.nom.lower() or 'metro' in m.nom.lower()
+            duree_minutes = int((distance_km / vitesse) * 60) + (5 if est_rail else 2)
 
             if 'pied' in m.nom.lower():
                 cout = 0.0
