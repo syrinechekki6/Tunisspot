@@ -1,3 +1,6 @@
+import json
+from datetime import time
+
 from django.db import models
 from django.utils import timezone
 from users.models import Utilisateur
@@ -12,6 +15,7 @@ class MoyenTransport(models.Model):
     confort = models.CharField(max_length=50, default='Moyen')
     ecologique = models.BooleanField(default=True)
     description = models.TextField(blank=True, null=True)
+    co2_g_km = models.FloatField(default=0, verbose_name="Émissions par voyageur (g CO2/km)")
 
     def __str__(self):
         return self.nom
@@ -21,9 +25,22 @@ class Ligne(models.Model):
     code = models.CharField(max_length=20) # ex: TGM, M1, M2
     couleur = models.CharField(max_length=20, default='#0ea5e9')
     moyen_transport = models.ForeignKey(MoyenTransport, on_delete=models.CASCADE, related_name='lignes')
+    # Tracé réel : liste JSON de points [latitude, longitude] d'un terminus à l'autre
+    trace = models.TextField(blank=True, default='')
+    premier_depart = models.TimeField(default=time(5, 0))
+    dernier_depart = models.TimeField(default=time(23, 0))
+    frequence_pointe_min = models.PositiveSmallIntegerField(default=10)
+    frequence_creuse_min = models.PositiveSmallIntegerField(default=20)
 
     def __str__(self):
         return f"{self.code} - {self.nom}"
+
+    def points_trace(self):
+        try:
+            points = json.loads(self.trace or '[]')
+        except ValueError:
+            return []
+        return points if len(points) >= 2 else []
 
 class Station(models.Model):
     TYPE_CHOICES = (
@@ -77,3 +94,61 @@ class TrajetHistorique(models.Model):
 
     def __str__(self):
         return f"Trajet {self.depart_nom} -> {self.arrivee_nom} ({self.mode_choisi})"
+
+
+class Perturbation(models.Model):
+    TYPE_CHOICES = (
+        ('FERMETURE', 'Station fermée'),
+        ('INTERRUPTION', 'Ligne interrompue'),
+        ('RETARD', 'Retards'),
+    )
+    type = models.CharField(max_length=20, choices=TYPE_CHOICES)
+    ligne = models.ForeignKey(Ligne, on_delete=models.CASCADE, null=True, blank=True, related_name='perturbations')
+    station = models.ForeignKey(Station, on_delete=models.CASCADE, null=True, blank=True, related_name='perturbations')
+    retard_minutes = models.PositiveSmallIntegerField(default=0)
+    debut = models.DateTimeField(default=timezone.now)
+    fin = models.DateTimeField(null=True, blank=True)
+    motif = models.CharField(max_length=255)
+    auteur = models.ForeignKey(Utilisateur, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    cree_le = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-debut']
+
+    def __str__(self):
+        return f"{self.get_type_display()} : {self.concerne()}"
+
+    def concerne(self):
+        if self.station_id:
+            return self.station.nom
+        return f"ligne {self.ligne.code}" if self.ligne_id else '-'
+
+    def etat(self, instant=None):
+        instant = instant or timezone.now()
+        if self.debut > instant:
+            return 'À venir'
+        if self.fin and self.fin <= instant:
+            return 'Terminée'
+        return 'En cours'
+
+
+class Abonnement(models.Model):
+    """Ligne ou station suivie par un usager : il est prévenu des perturbations qui la touchent."""
+    user = models.ForeignKey(Utilisateur, on_delete=models.CASCADE, related_name='abonnements_transport')
+    ligne = models.ForeignKey(Ligne, on_delete=models.CASCADE, null=True, blank=True, related_name='abonnes')
+    station = models.ForeignKey(Station, on_delete=models.CASCADE, null=True, blank=True, related_name='abonnes')
+    cree_le = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-cree_le']
+        constraints = [
+            models.UniqueConstraint(fields=['user', 'ligne'], condition=models.Q(station__isnull=True),
+                                    name='abonnement_ligne_unique'),
+            models.UniqueConstraint(fields=['user', 'station'], condition=models.Q(ligne__isnull=True),
+                                    name='abonnement_station_unique'),
+            models.CheckConstraint(condition=models.Q(ligne__isnull=True) ^ models.Q(station__isnull=True),
+                                   name='abonnement_ligne_ou_station'),
+        ]
+
+    def __str__(self):
+        return f"{self.user.username} suit {self.ligne or self.station}"

@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head><meta charset="UTF-8"><title>Vérifiez votre adresse</title></head>
+<body style="font-family: Arial, sans-serif; background-color: #f4f4f4; color: #333333; margin: 0; padding: 20px 0;">
+    <div style="max-width: 600px; margin: 0 auto; background: #ffffff; border-radius: 10px; overflow: hidden;">
+        <div style="background-color: #0f172a; padding: 24px 20px; text-align: center;">
+            <p style="margin: 0 0 6px; font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: #94a3b8;">TunisSpot</p>
+            <h1 style="margin: 0; font-size: 22px; color: #2dd4bf;">Vérifiez votre adresse</h1>
+        </div>
+        <div style="padding: 30px; line-height: 1.6;">
+            <p style="margin-top: 0;">Bonjour <strong>{{ user.nom|default:user.username }}</strong>,</p>
+            <p>Confirmez votre adresse email pour le compte {{ user.username }}. Ce lien est valable {{ heures }} heures et ne sert qu'une fois.</p>
+            <p style="text-align: center; margin: 28px 0;"><a href="{{ lien }}" style="background-color: #0d9488; color: #ffffff; padding: 13px 26px; border-radius: 10px; text-decoration: none; font-weight: bold;">Vérifier mon adresse</a></p>
+            <p style="font-size: 12px; color: #64748b;">Si le bouton ne fonctionne pas, copiez ce lien dans votre navigateur :<br><span style="word-break: break-all;">{{ lien }}</span></p>
+            <p style="font-size: 12px; color: #64748b; margin-bottom: 0;">Vous n'avez pas créé ce compte ? Ignorez cet email, et ne confirmez pas l'adresse.</p>
+        </div>
+    </div>
+</body>
+</html>

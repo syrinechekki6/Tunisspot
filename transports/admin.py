@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import MoyenTransport, Ligne, Station, LieuStation, TrajetHistorique
+from .models import MoyenTransport, Ligne, Perturbation, Station, LieuStation, TrajetHistorique
 
 @admin.register(MoyenTransport)
 class MoyenTransportAdmin(admin.ModelAdmin):
@@ -21,3 +21,9 @@ class LieuStationAdmin(admin.ModelAdmin):
 @admin.register(TrajetHistorique)
 class TrajetHistoriqueAdmin(admin.ModelAdmin):
     list_display = ('user', 'depart_nom', 'arrivee_lieu', 'distance_km', 'duree_minutes', 'mode_choisi', 'date_recherche')
+
+
+@admin.register(Perturbation)
+class PerturbationAdmin(admin.ModelAdmin):
+    list_display = ('type', 'ligne', 'station', 'retard_minutes', 'debut', 'fin', 'motif')
+    list_filter = ('type', 'ligne')

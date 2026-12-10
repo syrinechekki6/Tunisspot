@@ -1,0 +1,13 @@
+{% if user.is_authenticated %}
+{% if suivie %}
+<a href="{% url 'transports:mes_alertes' %}" class="inline-block px-4 py-2 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-bold"><i class="fa-solid fa-bell mr-1"></i> Alertes activées</a>
+{% else %}
+<form method="POST" action="{% url 'transports:suivre' %}" class="inline">
+    {% csrf_token %}
+    {% if ligne_suivie %}<input type="hidden" name="ligne" value="{{ ligne_suivie.pk }}">{% endif %}
+    {% if station_suivie %}<input type="hidden" name="station" value="{{ station_suivie.pk }}">{% endif %}
+    <input type="hidden" name="suivant" value="{{ request.get_full_path }}">
+    <button class="px-4 py-2 rounded-xl bg-white border border-slate-200 text-slate-600 hover:text-teal-700 text-xs font-bold"><i class="fa-regular fa-bell mr-1"></i> {{ libelle }}</button>
+</form>
+{% endif %}
+{% endif %}

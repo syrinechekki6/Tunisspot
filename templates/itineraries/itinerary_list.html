@@ -1,0 +1,131 @@
+{% extends 'base.html' %}
+
+{% block title %}Itinéraires de loisirs à Tunis - TunisSpot{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-6 border-b border-slate-200 mb-6 gap-4">
+        <div>
+            <h1 class="text-3xl font-black text-slate-900">
+                {% if is_admin_view %}Gestion Admin des Itinéraires{% elif is_my_list %}Mes Itinéraires Personnalisés{% else %}Itinéraires & Circuits Recommandés à Tunis{% endif %}
+            </h1>
+            <p class="text-xs sm:text-sm text-slate-500 mt-1">Des journées et demi-journées complètes clé en main créées par la communauté.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 self-start">
+            {% if request.user.is_authenticated and request.user.is_staff or request.user.role == 'ADMIN' %}
+                {% if not is_admin_view %}
+                <a href="{% url 'itineraries:itinerary_admin_dashboard' %}" class="px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl shadow transition flex items-center space-x-1.5">
+                    <i class="fa-solid fa-shield-halved"></i>
+                    <span>Dashboard Admin</span>
+                </a>
+                {% endif %}
+                <a href="{% url 'itineraries:itinerary_export_bulk_pdf' %}?{{ request.GET.urlencode }}" class="px-4 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl shadow transition flex items-center space-x-1.5">
+                    <i class="fa-solid fa-file-pdf"></i>
+                    <span>Export PDF Filtré</span>
+                </a>
+            {% endif %}
+            <a href="{% url 'itineraries:itinerary_create' %}" class="px-5 py-2.5 bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs rounded-xl shadow transition flex items-center space-x-1.5">
+                <i class="fa-solid fa-plus"></i>
+                <span>Créer un itinéraire</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- N4 : RECHERCHE, FILTRES ET TRI AVANCÉS -->
+    <form method="GET" class="bg-white rounded-3xl p-5 shadow-sm border border-slate-200 mb-8 space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <input type="text" name="q" value="{{ filtres.q|default:'' }}" placeholder="Rechercher titre, lieu, quartier, auteur..." class="px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl">
+            <select name="mode" class="px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl">
+                <option value="">Tous modes de transport</option>
+                {% for code, label in modes %}
+                <option value="{{ code }}" {% if filtres.mode == code %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+            <select name="categorie" class="px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl">
+                <option value="">Toutes catégories d'étapes</option>
+                {% for cat in categories %}
+                <option value="{{ cat.slug }}" {% if filtres.categorie == cat.slug %}selected{% endif %}>{{ cat.libelle }}</option>
+                {% endfor %}
+            </select>
+            <select name="sort" class="px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl font-bold">
+                <option value="-creation" {% if filtres.sort == '-creation' %}selected{% endif %}>Plus récents</option>
+                <option value="creation" {% if filtres.sort == 'creation' %}selected{% endif %}>Plus anciens</option>
+                <option value="-date" {% if filtres.sort == '-date' %}selected{% endif %}>Date sortie (décroissant)</option>
+                <option value="date" {% if filtres.sort == 'date' %}selected{% endif %}>Date sortie (croissant)</option>
+                <option value="budget" {% if filtres.sort == 'budget' %}selected{% endif %}>Budget croissant</option>
+                <option value="-budget" {% if filtres.sort == '-budget' %}selected{% endif %}>Budget décroissant</option>
+                <option value="duree" {% if filtres.sort == 'duree' %}selected{% endif %}>Durée croissante</option>
+                <option value="-duree" {% if filtres.sort == '-duree' %}selected{% endif %}>Durée décroissante</option>
+                <option value="-etapes" {% if filtres.sort == '-etapes' %}selected{% endif %}>Plus d'étapes</option>
+                <option value="-risque" {% if filtres.sort == '-risque' %}selected{% endif %}>Score risque IA décroissant</option>
+            </select>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+            <input type="date" name="date_min" value="{{ filtres.date_min|default:'' }}" title="Date min" class="px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl">
+            <input type="date" name="date_max" value="{{ filtres.date_max|default:'' }}" title="Date max" class="px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl">
+            <input type="number" step="1" name="budget_min" value="{{ filtres.budget_min|default:'' }}" placeholder="Budget min (DT)" class="px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl">
+            <input type="number" step="1" name="budget_max" value="{{ filtres.budget_max|default:'' }}" placeholder="Budget max (DT)" class="px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl">
+            <input type="number" name="duree_max" value="{{ filtres.duree_max|default:'' }}" placeholder="Durée max (min)" class="px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl">
+            <input type="number" name="min_etapes" value="{{ filtres.min_etapes|default:'' }}" placeholder="Min étapes" class="px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl">
+            <select name="statut" class="px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl">
+                <option value="">Tous statuts</option>
+                {% for code, label in statuts %}
+                <option value="{{ code }}" {% if filtres.statut == code %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="flex items-center justify-end space-x-2">
+            <a href="{{ request.path }}" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50">
+                Réinitialiser
+            </a>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold shadow">
+                Filtrer
+            </button>
+        </div>
+    </form>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {% for itin in itineraires %}
+        <div class="bg-white rounded-3xl p-6 shadow-sm border border-slate-200 hover:shadow-md transition flex flex-col justify-between">
+            <div>
+                <div class="flex items-center justify-between text-xs font-semibold text-slate-400 mb-2">
+                    <span><i class="fa-regular fa-calendar mr-1"></i> {{ itin.date_creation|date:"d M Y" }}</span>
+                    <span class="text-teal-600 font-bold">{{ itin.etapes.count }} étapes</span>
+                </div>
+                <h3 class="font-black text-slate-900 text-lg mb-2 leading-snug">{{ itin.titre }}</h3>
+                <p class="text-xs text-slate-500 line-clamp-3 leading-relaxed mb-4">{{ itin.description }}</p>
+                
+                <div class="flex items-center space-x-3 text-xs font-bold text-slate-600 mb-4">
+                    <span><i class="fa-regular fa-clock text-teal-600 mr-1"></i> {{ itin.duree_totale }} min</span>
+                    <span>•</span>
+                    <span><i class="fa-solid fa-wallet text-amber-500 mr-1"></i> ~{{ itin.budget }} DT</span>
+                </div>
+            </div>
+
+            <div class="pt-4 border-t border-slate-100 flex items-center justify-between">
+                <span class="text-xs font-medium text-slate-400">Par <b>{{ itin.user.nom|default:itin.user.username }}</b></span>
+                <a href="{% url 'itineraries:itinerary_detail' itin.lien_partage %}" class="px-3.5 py-1.5 bg-slate-900 hover:bg-teal-600 text-white text-xs font-bold rounded-xl transition">
+                    Voir le circuit
+                </a>
+            </div>
+        </div>
+        {% empty %}
+        <p class="text-xs text-slate-400 col-span-full text-center py-10">Aucun itinéraire disponible.</p>
+        {% endfor %}
+    </div>
+
+    {% if page_obj and page_obj.paginator.num_pages > 1 %}
+    <div class="mt-8 flex items-center justify-center space-x-2 text-xs font-bold">
+        {% if page_obj.has_previous %}
+        <a href="?page={{ page_obj.previous_page_number }}{% for k, v in request.GET.items %}{% if k != 'page' %}&{{ k }}={{ v|urlencode }}{% endif %}{% endfor %}" class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50">Précédent</a>
+        {% endif %}
+        <span class="px-4 py-2 rounded-xl bg-slate-900 text-white">Page {{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
+        {% if page_obj.has_next %}
+        <a href="?page={{ page_obj.next_page_number }}{% for k, v in request.GET.items %}{% if k != 'page' %}&{{ k }}={{ v|urlencode }}{% endif %}{% endfor %}" class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50">Suivant</a>
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

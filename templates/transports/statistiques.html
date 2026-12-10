@@ -1,0 +1,47 @@
+{% extends 'base.html' %}
+
+{% block title %}Statistiques des transports - TunisSpot{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+    {% include 'transports/_menu.html' %}
+    <h1 class="text-2xl font-black text-slate-900">Statistiques des transports</h1>
+
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {% for libelle, valeur in stats.reseau %}
+        <div class="bg-white rounded-2xl p-4 border border-slate-200"><p class="text-[10px] font-bold uppercase text-slate-400">{{ libelle }}</p><p class="text-2xl font-black">{{ valeur }}</p></div>
+        {% endfor %}
+        <div class="bg-white rounded-2xl p-4 border border-slate-200"><p class="text-[10px] font-bold uppercase text-slate-400">Recherches de trajet</p><p class="text-2xl font-black">{{ stats.total }}</p></div>
+        <div class="bg-white rounded-2xl p-4 border border-slate-200"><p class="text-[10px] font-bold uppercase text-slate-400">Distance moyenne</p><p class="text-2xl font-black">{{ stats.distance_moyenne }} km</p></div>
+        <div class="bg-white rounded-2xl p-4 border border-slate-200"><p class="text-[10px] font-bold uppercase text-slate-400">Distance cumulée</p><p class="text-2xl font-black">{{ stats.distance_totale }} km</p></div>
+        <div class="bg-white rounded-2xl p-4 border border-slate-200"><p class="text-[10px] font-bold uppercase text-slate-400">Vers une zone non desservie</p><p class="text-2xl font-black">{{ stats.part_non_desservie }} %</p></div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <section class="bg-white rounded-3xl p-6 shadow-sm border border-slate-200">
+            <h2 class="font-black text-slate-900 mb-3">Destinations les plus recherchées</h2>
+            <table class="w-full text-xs text-left">
+                {% for d in stats.destinations %}
+                <tr class="border-b border-slate-100">
+                    <td class="py-2 font-bold">{{ d.arrivee_nom }}</td>
+                    <td class="py-2 text-slate-500">{% if d.desservie %}Desservie{% else %}Non desservie{% endif %}</td>
+                    <td class="py-2 text-right">{{ d.n }}</td>
+                </tr>
+                {% empty %}
+                <tr><td class="py-2 text-slate-400">Aucune recherche enregistrée.</td></tr>
+                {% endfor %}
+            </table>
+        </section>
+        <section class="bg-white rounded-3xl p-6 shadow-sm border border-slate-200">
+            <h2 class="font-black text-slate-900 mb-3">Recherches par mois</h2>
+            <table class="w-full text-xs text-left">
+                {% for m in stats.par_mois %}
+                <tr class="border-b border-slate-100"><td class="py-2 font-bold">{{ m.mois|date:"F Y" }}</td><td class="py-2 text-right">{{ m.n }}</td></tr>
+                {% empty %}
+                <tr><td class="py-2 text-slate-400">Aucune donnée.</td></tr>
+                {% endfor %}
+            </table>
+        </section>
+    </div>
+</div>
+{% endblock %}

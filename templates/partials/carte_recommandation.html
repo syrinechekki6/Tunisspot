@@ -1,0 +1,19 @@
+<div class="spot-card bg-white rounded-3xl overflow-hidden shadow-sm border border-slate-100 group flex flex-col">
+    <div class="relative h-44 overflow-hidden">
+        <img src="{{ lieu.image_principale }}" alt="{{ lieu.nom }}" class="w-full h-full object-cover group-hover:scale-105 transition duration-500">
+        <div class="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent"></div>
+        {% if lieu.raisons %}<div class="absolute top-3.5 left-3.5 bg-teal-600 text-white text-xs font-black px-3 py-1 rounded-full shadow-md">{{ lieu.affinite }} % d'affinité</div>{% endif %}
+        <div class="absolute top-3.5 right-3.5 bg-black/60 text-white text-xs font-bold px-2.5 py-1 rounded-full">{{ lieu.fourchette_prix }}</div>
+        {% if lieu.quartier %}<span class="absolute bottom-3 left-3.5 text-white text-xs font-semibold"><i class="fa-solid fa-location-dot text-teal-400 mr-1.5"></i>{{ lieu.quartier.nom }}</span>{% endif %}
+    </div>
+    <div class="p-5 flex-1">
+        <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-bold text-teal-600 uppercase tracking-wider">{{ lieu.categorie.libelle }}</span>
+            <span class="bg-amber-50 text-amber-900 px-2 py-0.5 rounded-lg text-xs font-black"><i class="fa-solid fa-star text-amber-500 text-[11px]"></i> {{ lieu.note_moyenne }}</span>
+        </div>
+        <a href="{% url 'spots:spot_detail' lieu.slug %}" class="block group-hover:text-teal-600 transition"><h3 class="text-lg font-bold text-slate-900 leading-snug">{{ lieu.nom }}</h3></a>
+        <ul class="mt-2 space-y-1 text-xs text-slate-600">
+            {% for raison in lieu.raisons %}<li><i class="fa-solid fa-check text-teal-500 mr-1"></i>{{ raison }}</li>{% endfor %}
+        </ul>
+    </div>
+</div>

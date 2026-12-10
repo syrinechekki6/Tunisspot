@@ -1,0 +1,47 @@
+{% extends 'base.html' %}
+
+{% block title %}QR Code - Tous les Spots de TunisSpot{% endblock %}
+
+{% block content %}
+<div class="max-w-xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+    <div class="bg-white rounded-3xl shadow-xl border border-slate-200 overflow-hidden">
+        <!-- Header -->
+        <div class="bg-slate-900 px-6 sm:px-10 py-8 text-center text-white">
+            <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-500/20 border border-teal-400/30 text-teal-300 text-xs font-bold uppercase tracking-wider mb-3">
+                <i class="fa-solid fa-qrcode"></i>
+                <span>QR Code Universel TunisSpot</span>
+            </span>
+            <h1 class="text-2xl sm:text-3xl font-black tracking-tight">
+                Scannez pour découvrir tous nos spots
+            </h1>
+            <p class="text-xs sm:text-sm text-slate-300 mt-2 max-w-lg mx-auto">
+                Scannez ce QR Code avec l'appareil photo de n'importe quel téléphone pour ouvrir la liste complète des <strong>{{ total_spots }}</strong> spots actifs de TunisSpot.
+            </p>
+        </div>
+
+        <!-- QR Code + Statut de connexion -->
+        <div class="p-8 sm:p-10 flex flex-col items-center justify-center gap-5">
+            <div class="p-4 bg-white rounded-3xl border-2 border-slate-200 shadow-md">
+                <img src="data:image/png;base64,{{ qr_b64 }}" alt="QR Code Catalogue des Spots TunisSpot" class="w-64 h-64 sm:w-72 sm:h-72">
+            </div>
+
+            {% if qr_mode == 'tunnel' or qr_mode == 'public_env' or qr_mode == 'direct' %}
+            <span class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold">
+                <i class="fa-solid fa-globe"></i>
+                <span>Lien public HTTPS actif (fonctionne sur 4G, 5G et Wi-Fi)</span>
+            </span>
+            {% elif qr_mode == 'lan' %}
+            <span class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold">
+                <i class="fa-solid fa-wifi"></i>
+                <span>Mode Wi-Fi local (connectez le téléphone au même Wi-Fi)</span>
+            </span>
+            {% endif %}
+
+            <a href="{{ qr_target_url }}" target="_blank" rel="noopener"
+               class="text-xs font-semibold text-teal-700 hover:text-teal-800 underline break-all text-center max-w-full">
+                {{ qr_target_url }}
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}

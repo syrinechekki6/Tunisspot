@@ -1,0 +1,103 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ titre }} - TunisSpot{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 py-10">
+    <form method="POST" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start" novalidate>
+        {% csrf_token %}
+        <div class="lg:col-span-5 bg-white rounded-3xl p-8 shadow-sm border border-slate-200 space-y-4">
+            <h1 class="text-xl font-black text-slate-900">{{ titre }}</h1>
+            {{ form.non_field_errors }}
+            {% for champ in form.visible_fields %}
+            <div>
+                <label for="{{ champ.id_for_label }}" class="block text-xs font-bold text-slate-700 uppercase mb-1">{{ champ.label }}</label>
+                {{ champ }}
+                {% for erreur in champ.errors %}<p class="text-[11px] text-rose-600 font-semibold mt-1">{{ erreur }}</p>{% endfor %}
+            </div>
+            {% endfor %}
+            {{ form.trace }}
+            <div class="flex items-center justify-end space-x-3 pt-6 border-t border-slate-100">
+                <a href="{{ retour }}" class="px-5 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-600">Annuler</a>
+                <button type="submit" class="px-6 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold shadow">Enregistrer</button>
+            </div>
+        </div>
+
+        <div class="lg:col-span-7 bg-white rounded-3xl p-4 shadow-sm border border-slate-200">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div>
+                    <p class="text-xs font-bold text-slate-700 uppercase">Tracé de la ligne</p>
+                    <p class="text-[11px] text-slate-400">Cliquez sur la carte pour ajouter un point, d'un terminus à l'autre en suivant les voies. Les stations de la ligne servent de repères.</p>
+                </div>
+                <div class="flex gap-2 text-[11px] font-bold">
+                    <button type="button" id="trace-annuler" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600">Retirer le dernier point</button>
+                    <button type="button" id="trace-inverser" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600">Inverser le sens</button>
+                    <button type="button" id="trace-effacer" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700">Effacer</button>
+                </div>
+            </div>
+            {% for erreur in form.trace.errors %}<p class="text-[11px] text-rose-600 font-semibold mb-2">{{ erreur }}</p>{% endfor %}
+            <div id="carte" class="w-full rounded-2xl" style="height: 520px; z-index: 1;"></div>
+            <p id="trace-resume" class="mt-2 text-[11px] text-slate-500"></p>
+        </div>
+    </form>
+</div>
+{{ stations_ligne|json_script:"stations-ligne" }}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const echapper = t => String(t).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c]);
+    const champ = document.getElementById('{{ form.trace.id_for_label }}');
+    const couleur = document.getElementById('{{ form.couleur.id_for_label }}');
+    const stations = JSON.parse(document.getElementById('stations-ligne').textContent);
+    const carte = L.map('carte').setView([36.82, 10.22], 12);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '&copy; OpenStreetMap'}).addTo(carte);
+
+    let points = [];
+    try { points = JSON.parse(champ.value || '[]'); } catch (e) { points = []; }
+    const ligne = L.polyline(points, {color: couleur.value, weight: 5}).addTo(carte);
+    const extremites = L.layerGroup().addTo(carte);
+
+    stations.forEach(function (s) {
+        L.circleMarker([s.lat, s.lng], {radius: 6, color: '#0f172a', fillColor: '#fff', fillOpacity: 1, weight: 2})
+            .bindTooltip(echapper(s.nom)).addTo(carte);
+    });
+
+    function longueur() {
+        let total = 0;
+        for (let i = 1; i < points.length; i++) total += carte.distance(points[i - 1], points[i]);
+        return total;
+    }
+
+    function actualiser() {
+        ligne.setLatLngs(points);
+        ligne.setStyle({color: couleur.value});
+        extremites.clearLayers();
+        if (points.length) {
+            L.circleMarker(points[0], {radius: 7, color: '#0f766e', fillOpacity: 1}).bindTooltip('Début du tracé').addTo(extremites);
+            L.circleMarker(points[points.length - 1], {radius: 7, color: '#be123c', fillOpacity: 1}).bindTooltip('Fin du tracé').addTo(extremites);
+        }
+        champ.value = points.length ? JSON.stringify(points) : '';
+        document.getElementById('trace-resume').textContent = points.length
+            ? points.length + ' point(s), ' + (longueur() / 1000).toFixed(2) + ' km'
+            : 'Aucun tracé : les distances seront calculées à vol d\'oiseau entre les stations.';
+    }
+
+    carte.on('click', function (e) {
+        points.push([Number(e.latlng.lat.toFixed(6)), Number(e.latlng.lng.toFixed(6))]);
+        actualiser();
+    });
+    document.getElementById('trace-annuler').addEventListener('click', function () { points.pop(); actualiser(); });
+    document.getElementById('trace-inverser').addEventListener('click', function () { points.reverse(); actualiser(); });
+    document.getElementById('trace-effacer').addEventListener('click', function () {
+        if (confirm('Effacer tout le tracé ?')) { points = []; actualiser(); }
+    });
+    couleur.addEventListener('input', actualiser);
+
+    actualiser();
+    const reperes = points.concat(stations.map(s => [s.lat, s.lng]));
+    if (reperes.length > 1) carte.fitBounds(reperes, {padding: [30, 30]});
+});
+</script>
+{% endblock %}

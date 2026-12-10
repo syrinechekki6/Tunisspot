@@ -14,6 +14,19 @@ def calculate_distance(lat1, lon1, lat2, lon2):
     c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
     return round(R * c, 2)
 
+def parse_coordonnees(request, lat_defaut=36.8065, lng_defaut=10.1815):
+    """Retourne (latitude, longitude) depuis le POST, ou None si la saisie est invalide."""
+    try:
+        lat = float(request.POST.get('latitude', lat_defaut))
+        lng = float(request.POST.get('longitude', lng_defaut))
+    except ValueError:
+        return None
+    return (lat, lng) if -90 <= lat <= 90 and -180 <= lng <= 180 else None
+
+def parse_ordre(request, defaut=1):
+    valeur = request.POST.get('ordre', '')
+    return int(valeur) if valeur.isascii() and valeur.isdigit() and len(valeur) < 5 else defaut
+
 def comparator(request):
     lieux = Lieu.objects.filter(statut='ACTIF').order_by('nom')
     lignes = Ligne.objects.prefetch_related('stations').all()
@@ -46,7 +59,7 @@ def comparator(request):
             dep_lat = depart_spot.latitude
             dep_lng = depart_spot.longitude
             dep_label = depart_spot.nom
-        except Lieu.DoesNotExist:
+        except (Lieu.DoesNotExist, ValueError):
             pass
     elif depart_lat and depart_lng:
         try:
@@ -63,7 +76,7 @@ def comparator(request):
             arr_lat = arrivee_spot.latitude
             arr_lng = arrivee_spot.longitude
             arr_label = arrivee_spot.nom
-        except Lieu.DoesNotExist:
+        except (Lieu.DoesNotExist, ValueError):
             pass
     elif arrivee_lat and arrivee_lng:
         try:
@@ -82,7 +95,8 @@ def comparator(request):
         moyens = MoyenTransport.objects.all()
         for m in moyens:
             vitesse = max(m.vitesse_moyenne_kmh, 4.0)
-            duree_minutes = int((distance_km / vitesse) * 60) + (5 if m.nom in ['TGM', 'Métro léger'] else 2)
+            est_rail = 'tgm' in m.nom.lower() or 'métro' in m.nom.lower() or 'metro' in m.nom.lower()
+            duree_minutes = int((distance_km / vitesse) * 60) + (5 if est_rail else 2)
 
             if 'pied' in m.nom.lower():
                 cout = 0.0
@@ -177,17 +191,20 @@ def station_create(request):
         return redirect('transports:comparator')
 
     lignes = Ligne.objects.all()
-    if request.method == 'POST':
+    coords = parse_coordonnees(request)
+    if coords is None:
+        messages.error(request, "Coordonnées GPS invalides : veuillez saisir une latitude et une longitude numériques.")
+    elif request.method == 'POST':
         nom = request.POST.get('nom')
         stype = request.POST.get('type')
         ligne_id = request.POST.get('ligne')
-        lat = float(request.POST.get('latitude', 36.8065))
-        lng = float(request.POST.get('longitude', 10.1815))
+        lat, lng = coords
         
         ligne = Ligne.objects.filter(pk=ligne_id).first() if ligne_id else None
-        st = Station.objects.create(nom=nom, type=stype, ligne=ligne, latitude=lat, longitude=lng)
+        st = Station.objects.create(nom=nom, type=stype, ligne=ligne, latitude=lat, longitude=lng,
+                                    ordre=parse_ordre(request))
         messages.success(request, f"La station '{st.nom}' a été créée avec succès dans la base de données.")
-        return redirect('transports:comparator')
+        return redirect('transports:stations')
 
     return render(request, 'transports/station_form.html', {'lignes': lignes, 'title': 'Ajouter une nouvelle station'})
 
@@ -199,16 +216,19 @@ def station_edit(request, pk):
 
     station = get_object_or_404(Station, pk=pk)
     lignes = Ligne.objects.all()
-    if request.method == 'POST':
+    coords = parse_coordonnees(request, station.latitude, station.longitude)
+    if coords is None:
+        messages.error(request, "Coordonnées GPS invalides : veuillez saisir une latitude et une longitude numériques.")
+    elif request.method == 'POST':
         station.nom = request.POST.get('nom')
         station.type = request.POST.get('type')
         ligne_id = request.POST.get('ligne')
         station.ligne = Ligne.objects.filter(pk=ligne_id).first() if ligne_id else None
-        station.latitude = float(request.POST.get('latitude', station.latitude))
-        station.longitude = float(request.POST.get('longitude', station.longitude))
+        station.latitude, station.longitude = coords
+        station.ordre = parse_ordre(request, station.ordre)
         station.save()
         messages.success(request, f"La station '{station.nom}' a été modifiée dans la base de données.")
-        return redirect('transports:comparator')
+        return redirect('transports:stations')
 
     return render(request, 'transports/station_form.html', {'station': station, 'lignes': lignes, 'title': f"Modifier {station.nom}"})
 
@@ -223,6 +243,6 @@ def station_delete(request, pk):
         nom = station.nom
         station.delete()
         messages.success(request, f"La station '{nom}' a été supprimée de la base de données.")
-        return redirect('transports:comparator')
+        return redirect('transports:stations')
 
     return render(request, 'transports/station_confirm_delete.html', {'station': station})

@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+
+{% block title %}Confirmer la suppression - TunisSpot{% endblock %}
+
+{% block content %}
+<div class="max-w-md mx-auto px-4 py-16">
+    <div class="bg-white rounded-3xl p-8 shadow-sm border border-slate-200 text-center">
+        <h1 class="text-xl font-black text-slate-900 mb-2">Confirmer la suppression</h1>
+        <p class="text-xs text-slate-500 mb-2"><b>{{ objet }}</b></p>
+        {% if consequence %}<p class="text-xs text-rose-600 mb-2">{{ consequence }}</p>{% endif %}
+        <form method="POST" class="flex items-center justify-center space-x-3 mt-6">
+            {% csrf_token %}
+            <a href="{{ retour }}" class="px-5 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50">Annuler</a>
+            <button type="submit" class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow">Supprimer</button>
+        </form>
+    </div>
+</div>
+{% endblock %}

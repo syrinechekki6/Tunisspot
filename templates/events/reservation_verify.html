@@ -1,0 +1,105 @@
+{% extends 'base.html' %}
+
+{% block title %}Vérification Email - {{ event.titre }} | TunisSpot{% endblock %}
+
+{% block content %}
+<div class="max-w-xl mx-auto px-4 py-12">
+    <div class="bg-white rounded-3xl p-7 sm:p-9 shadow-xl border border-slate-200 space-y-6">
+        <div class="text-center space-y-2">
+            <div class="w-16 h-16 rounded-2xl bg-gradient-to-tr from-teal-600 to-indigo-600 text-white flex items-center justify-center mx-auto shadow-lg">
+                <i class="fa-solid fa-envelope-circle-check text-2xl"></i>
+            </div>
+            <span class="inline-block px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-[10px] font-black uppercase tracking-widest">
+                Référence {{ reservation.reference }}
+            </span>
+            <h1 class="text-2xl font-black text-slate-900">Vérification par Email</h1>
+            <p class="text-xs sm:text-sm text-slate-500 max-w-md mx-auto">
+                Saisissez le code de sécurité à 6 chiffres envoyé à votre adresse email pour <strong>{{ event.titre }}</strong> afin de recevoir votre billet PDF officiel.
+            </p>
+        </div>
+
+        <!-- Récapitulatif email -->
+        <div class="p-4 rounded-2xl bg-indigo-50 border border-indigo-200 flex items-center space-x-3 text-xs">
+            <i class="fa-solid fa-envelope-open-text text-indigo-600 text-xl"></i>
+            <div class="min-w-0">
+                <span class="block text-[10px] uppercase font-bold text-indigo-700">Code de vérification envoyé à</span>
+                <span class="font-black text-slate-900 text-sm truncate block">{{ reservation.email }}</span>
+            </div>
+        </div>
+
+        {% if show_dev_preview %}
+        <div class="p-4 rounded-2xl bg-slate-900 text-slate-200 border border-amber-400/50 text-xs space-y-2 shadow-md">
+            <div class="flex items-center justify-between gap-2">
+                <span class="font-black text-amber-400 uppercase tracking-wider text-[10px]">
+                    <i class="fa-solid fa-flask mr-1"></i> Mode Test Local (SMTP non configuré)
+                </span>
+                <button type="button" id="autofillOtpBtn" class="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-[11px] transition">
+                    Auto-remplir
+                </button>
+            </div>
+            <div class="bg-slate-800 rounded-xl p-2.5 border border-slate-700 flex items-center justify-between">
+                <span class="text-[11px] text-indigo-300 font-bold">Code Email généré :</span>
+                <span class="font-mono text-lg font-black text-white tracking-widest">{{ reservation.otp_email_code }}</span>
+            </div>
+        </div>
+        {% endif %}
+
+        {% if reservation.statut == 'EXPIREE' %}
+        <div class="p-5 rounded-2xl bg-rose-50 border border-rose-200 text-center space-y-3">
+            <p class="text-sm font-black text-rose-800">Ce code de vérification a expiré.</p>
+            <form method="POST" action="{% url 'events:reservation_resend_otp' reservation.reference %}">
+                {% csrf_token %}
+                <button type="submit" class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black">
+                    <i class="fa-solid fa-rotate-right mr-1"></i> Renvoyer un nouveau code
+                </button>
+            </form>
+        </div>
+        {% else %}
+        <form method="POST" class="space-y-5">
+            {% csrf_token %}
+
+            {% if form.errors %}
+            <div class="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold">
+                {% for field, errors in form.errors.items %}
+                    {% for err in errors %}<p>• {{ err }}</p>{% endfor %}
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            <div>
+                <label class="block text-xs font-black text-indigo-700 uppercase mb-1.5 text-center">
+                    <i class="fa-solid fa-at mr-1"></i> {{ form.code_email.label }}
+                </label>
+                {{ form.code_email }}
+            </div>
+
+            <button type="submit" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-slate-900 via-teal-700 to-emerald-600 hover:brightness-110 text-white font-black text-sm shadow-lg transition flex items-center justify-center space-x-2">
+                <i class="fa-solid fa-check-double"></i>
+                <span>Valider & Recevoir mon Billet PDF par Email</span>
+            </button>
+        </form>
+
+        <div class="flex items-center justify-between pt-3 border-t border-slate-100 text-xs">
+            <span class="text-slate-400">
+                <i class="fa-regular fa-clock mr-1"></i> Valable jusqu'à {{ reservation.otp_expire_at|date:"H:i" }}
+            </span>
+            <form method="POST" action="{% url 'events:reservation_resend_otp' reservation.reference %}">
+                {% csrf_token %}
+                <button type="submit" class="font-bold text-teal-700 hover:text-teal-900 underline">
+                    Renvoyer le code par Email
+                </button>
+            </form>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.getElementById('autofillOtpBtn')?.addEventListener('click', () => {
+    const emailInput = document.getElementById('id_code_email');
+    if (emailInput) emailInput.value = "{{ reservation.otp_email_code }}";
+});
+</script>
+{% endblock %}

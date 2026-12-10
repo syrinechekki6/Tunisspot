@@ -1,0 +1,33 @@
+{% extends 'base.html' %}
+
+{% block title %}Vérification email - TunisSpot{% endblock %}
+
+{% block content %}
+<div class="min-h-[70vh] flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
+    <div class="max-w-md w-full bg-white rounded-3xl p-8 shadow-xl border border-slate-200">
+        <div class="text-center mb-6">
+            <div class="w-12 h-12 rounded-2xl bg-teal-600 text-white flex items-center justify-center mx-auto text-xl mb-3 shadow-md"><i class="fa-solid fa-envelope"></i></div>
+            <h1 class="text-2xl font-black text-slate-900">{% if user.email_verifie %}Adresse vérifiée{% elif not user.email %}Aucune adresse email{% else %}Vérifiez votre adresse{% endif %}</h1>
+        </div>
+        {% if user.email_verifie %}
+        <p class="text-sm text-slate-600 text-center mb-5">Votre adresse <b class="break-words">{{ user.email }}</b> est confirmée.</p>
+        {% elif not user.email %}
+        <p class="text-sm text-slate-600 text-center mb-5">Ajoutez une adresse email à votre profil pour pouvoir la vérifier.</p>
+        <a href="{% url 'users:profil' %}" class="block w-full py-3 bg-teal-600 hover:bg-teal-700 text-white text-center font-bold text-sm rounded-xl shadow-lg transition">Compléter mon profil</a>
+        {% else %}
+        <p class="text-sm text-slate-600 text-center mb-5">Un lien de vérification, valable {{ heures }} heures, est envoyé à <b class="break-words">{{ user.email }}</b>. Pensez à regarder dans les spams.</p>
+        <p class="text-xs text-slate-500 text-center mb-5">En attendant, vous pouvez explorer le site, mais pas publier de lieu, d'avis, de photo, d'événement ou d'itinéraire.</p>
+        {% if email_local %}<p class="text-[11px] bg-amber-50 border border-amber-200 text-amber-800 rounded-xl p-3 mb-4">Mode local : aucun email réel n'est envoyé. Le message se trouve dans le terminal ou dans le dossier <code>sent_emails/</code>.</p>{% endif %}
+        <form method="POST" action="{% url 'users:verification_renvoyer' %}" data-chargement="Envoi en cours…">{% csrf_token %}
+            <button type="submit" class="w-full py-3 bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white font-bold text-sm rounded-xl shadow-lg transition">Renvoyer l'email</button>
+        </form>
+        <p class="text-xs text-center mt-4">Adresse incorrecte ? <a href="{% url 'users:profil' %}" class="font-bold text-teal-600 hover:underline">La modifier</a></p>
+        {% include 'partials/chargement.html' %}
+        {% endif %}
+        <div class="mt-6 pt-6 border-t border-slate-100 text-center text-xs">
+            {% if user.is_authenticated %}<a href="{% url 'spots:home' %}" class="font-bold text-teal-600 hover:underline">Retour à l'accueil</a>
+            {% else %}<a href="{% url 'users:login' %}" class="font-bold text-teal-600 hover:underline"><i class="fa-solid fa-arrow-left mr-1"></i> Retour à la connexion</a>{% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -140,6 +140,8 @@
 </div>
 
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+
+    {% include 'transports/_menu.html' %}
     
     <!-- MESSAGE D'ALERTE GÉOLOCALISATION SI REFUSÉE -->
     <div id="geoErrorAlert" class="hidden mb-6 p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-800 text-xs flex items-start space-x-3 shadow-xs">
@@ -162,10 +164,10 @@
                 <form action="{% url 'transports:comparator' %}" method="GET" id="transportForm">
                     
                     <!-- Champs invisibles stockant les coordonnées précises -->
-                    <input type="hidden" name="depart_lat" id="depart_lat" value="{{ dep_lat|default:'' }}">
-                    <input type="hidden" name="depart_lng" id="depart_lng" value="{{ dep_lng|default:'' }}">
-                    <input type="hidden" name="arrivee_lat" id="arrivee_lat" value="{{ arr_lat|default:'' }}">
-                    <input type="hidden" name="arrivee_lng" id="arrivee_lng" value="{{ arr_lng|default:'' }}">
+                    <input type="hidden" name="depart_lat" id="depart_lat" value="{{ dep_lat|default_if_none:''|unlocalize }}">
+                    <input type="hidden" name="depart_lng" id="depart_lng" value="{{ dep_lng|default_if_none:''|unlocalize }}">
+                    <input type="hidden" name="arrivee_lat" id="arrivee_lat" value="{{ arr_lat|default_if_none:''|unlocalize }}">
+                    <input type="hidden" name="arrivee_lng" id="arrivee_lng" value="{{ arr_lng|default_if_none:''|unlocalize }}">
                     <input type="hidden" name="depart" id="depart_id" value="{{ depart_spot.id|default:'' }}">
                     <input type="hidden" name="arrivee" id="arrivee_id" value="{{ arrivee_spot.id|default:'' }}">
 
@@ -396,6 +398,13 @@
 <script>
     document.addEventListener('DOMContentLoaded', function() {
         // Sérialisation propre et sûre depuis Django (sans virgules de formatage)
+        // Les popups Leaflet interprètent le HTML : toute donnée externe doit être échappée
+        function escapeHtml(texte) {
+            const div = document.createElement('div');
+            div.textContent = texte;
+            return div.innerHTML;
+        }
+
         const stationsData = JSON.parse('{{ stations_json|escapejs }}');
         const lieuxData = JSON.parse('{{ lieux_json|escapejs }}');
         const routeData = JSON.parse('{{ route_json|escapejs }}');
@@ -467,7 +476,7 @@
             const cleanNom = st.nom.replace(/'/g, "\\'");
             sm.bindPopup(`
                 <div style="font-size:12px; font-family:system-ui, -apple-system, sans-serif;">
-                    <div style="font-weight:700; color:#0f172a;">Station ${st.nom}</div>
+                    <div style="font-weight:700; color:#0f172a;">Station ${escapeHtml(st.nom)}</div>
                     <div style="color:#64748b; font-size:11px; margin-bottom:6px;">${st.type} ${st.ligne ? '• ' + st.ligne : ''}</div>
                     <div style="display:flex; gap:6px;">
                         <button onclick="setDepart(${st.lat}, ${st.lng}, 'Station ${cleanNom}')" style="padding:4px 8px; background:#0f9d58; color:white; border:none; border-radius:6px; font-size:11px; font-weight:600; cursor:pointer;">Départ</button>
@@ -547,7 +556,7 @@
                 draggable: true // Repère déplaçable comme Google Maps !
             }).addTo(gMap);
 
-            depMarker.bindPopup(`<b>Départ :</b> ${label}<br><small style='color:#64748b;'>Glissez le repère pour ajuster</small>`).openPopup();
+            depMarker.bindPopup(`<b>Départ :</b> ${escapeHtml(label)}<br><small style='color:#64748b;'>Glissez le repère pour ajuster</small>`).openPopup();
 
             depMarker.on('dragend', function(e) {
                 const newPos = e.target.getLatLng();
@@ -575,7 +584,7 @@
                 draggable: true // Repère déplaçable comme Google Maps !
             }).addTo(gMap);
 
-            arrMarker.bindPopup(`<b>Arrivée :</b> ${label}<br><small style='color:#64748b;'>Glissez le repère pour ajuster</small>`).openPopup();
+            arrMarker.bindPopup(`<b>Arrivée :</b> ${escapeHtml(label)}<br><small style='color:#64748b;'>Glissez le repère pour ajuster</small>`).openPopup();
 
             arrMarker.on('dragend', function(e) {
                 const newPos = e.target.getLatLng();

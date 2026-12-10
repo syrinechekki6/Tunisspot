@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+
+{% block title %}Sécurité et sessions - TunisSpot{% endblock %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
+    <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-slate-200">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+            <div>
+                <h1 class="text-xl font-black text-slate-900"><i class="fa-solid fa-shield-halved text-teal-600 mr-2"></i>Mes sessions ouvertes</h1>
+                <p class="text-xs text-slate-500 mt-1">Un appareil inconnu ? Déconnectez-le.</p>
+            </div>
+            {% if sessions|length > 1 %}
+            <form method="POST" action="{% url 'users:fermer_sessions' %}">{% csrf_token %}
+                <button class="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl shadow transition">Déconnecter toutes les autres sessions</button>
+            </form>
+            {% endif %}
+        </div>
+        <ul class="divide-y divide-slate-100">
+            {% for s in sessions %}
+            <li class="py-3 flex items-center justify-between gap-4 text-xs">
+                <div>
+                    <p class="font-bold text-slate-900">{{ s.appareil }}{% if s.session_key == session_courante %} <span class="ml-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px]">Cette session</span>{% endif %}</p>
+                    <p class="text-slate-500 mt-0.5">IP {{ s.adresse_ip|default:"inconnue" }} · ouverte le {{ s.date_creation|date:"d/m/Y H:i" }} · active le {{ s.derniere_activite|date:"d/m/Y H:i" }}</p>
+                </div>
+                {% if s.session_key != session_courante %}
+                <form method="POST" action="{% url 'users:fermer_session' s.pk %}">{% csrf_token %}
+                    <button class="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-xl font-bold transition">Déconnecter</button>
+                </form>
+                {% endif %}
+            </li>
+            {% endfor %}
+        </ul>
+    </div>
+
+    <div class="bg-white rounded-3xl shadow-sm border border-slate-200 overflow-hidden">
+        <h2 class="text-lg font-black text-slate-900 p-6 pb-4"><i class="fa-solid fa-clock-rotate-left text-slate-400 mr-2"></i>Historique de mon activité</h2>
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+                <thead><tr class="bg-slate-50 border-y border-slate-200 text-slate-400 uppercase text-[10px]"><th class="p-3 pl-6">Date</th><th class="p-3">Action</th><th class="p-3">Détail</th><th class="p-3 pr-6">Appareil et IP</th></tr></thead>
+                <tbody class="divide-y divide-slate-100 text-slate-700">
+                    {% for j in page_obj %}
+                    <tr>
+                        <td class="p-3 pl-6 whitespace-nowrap">{{ j.date|date:"d/m/Y H:i" }}</td>
+                        <td class="p-3 font-bold {% if j.action == 'ECHEC_CONNEXION' %}text-rose-600{% endif %}">{{ j.get_action_display }}</td>
+                        <td class="p-3">{{ j.description|default:"-" }}</td>
+                        {# L'appareil d'un administrateur qui agit sur le compte n'est pas divulgué #}
+                        <td class="p-3 pr-6 text-slate-500">{% if j.acteur_id == user.pk or j.action == 'ECHEC_CONNEXION' %}{{ j.appareil }} · {{ j.adresse_ip|default:"-" }}{% elif j.acteur_id %}Administration{% else %}Système{% endif %}</td>
+                    </tr>
+                    {% empty %}<tr><td colspan="4" class="p-8 text-center text-slate-400">Aucune activité enregistrée.</td></tr>{% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% include 'partials/pagination.html' %}
+    </div>
+</div>
+{% endblock %}

@@ -68,19 +68,27 @@
     </style>
     {% block extra_head %}{% endblock %}
 </head>
-<body class="flex flex-col min-h-screen text-slate-800 antialiased selection:bg-teal-500 selection:text-white">
+<body class="flex flex-col min-h-screen text-slate-800 antialiased selection:bg-teal-500 selection:text-white overflow-x-clip">
 
+    {% if mode_demo %}
+    <div role="status" class="bg-amber-400 text-slate-900 text-xs font-bold text-center py-1.5 px-4">Environnement de démonstration : comptes et activités simulés, aucune donnée réelle.</div>
+    {% endif %}
+    {% if user.is_authenticated and user.email and not user.email_verifie %}
+    <div role="status" class="bg-teal-50 border-b border-teal-200 text-teal-900 text-xs text-center py-2 px-4">
+        Votre adresse email n'est pas encore vérifiée. <a href="{% url 'users:verification_attente' %}" class="font-bold underline">Vérifier mon adresse</a>
+    </div>
+    {% endif %}
     <!-- Top Notice / Language Banner -->
     <div class="bg-slate-900 text-slate-300 text-xs py-1.5 px-4">
-        <div class="max-w-7xl mx-auto flex items-center justify-between">
-            <div class="flex items-center space-x-3">
-                <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-teal-500/20 text-teal-300">
+        <div class="max-w-7xl mx-auto flex items-center justify-between gap-2">
+            <div class="flex items-center space-x-3 min-w-0">
+                <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-teal-500/20 text-teal-300 shrink-0">
                     <i class="fa-solid fa-sparkles mr-1"></i> Grand Tunis
                 </span>
-                <span class="hidden sm:inline text-slate-400">Guide officiel des sorties et loisirs : Sidi Bou Saïd, La Marsa, Médina, Carthage...</span>
+                <span class="hidden sm:inline text-slate-400 truncate">Guide officiel des sorties et loisirs : Sidi Bou Saïd, La Marsa, Médina, Carthage...</span>
             </div>
-            <div class="flex items-center space-x-4">
-                <span class="text-amber-400 font-medium">🇹🇳 وين تخرج اليوم؟</span>
+            <div class="flex items-center space-x-4 shrink-0">
+                <span class="text-amber-400 font-medium whitespace-nowrap">🇹🇳 وين تخرج اليوم؟</span>
                 <div class="border-l border-slate-700 pl-3 flex space-x-2">
                     <span class="font-bold text-teal-400 cursor-pointer">FR</span>
                     <span class="text-slate-500">|</span>
@@ -94,90 +102,96 @@
 
     <!-- Main Navigation Bar (Win Tokhrej Style) -->
     <header class="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-slate-100 shadow-sm">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="flex items-center justify-between h-20">
+        <div class="max-w-[1440px] mx-auto px-4 lg:px-6">
+            <div class="flex items-center justify-between gap-2 xl:gap-3 h-20">
                 
                 <!-- Logo -->
-                <div class="flex items-center space-x-3">
-                    <a href="{% url 'spots:home' %}" class="flex items-center space-x-2.5 group">
-                        <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-teal-600 to-emerald-400 flex items-center justify-center text-white shadow-md shadow-teal-500/20 group-hover:scale-105 transition">
-                            <i class="fa-solid fa-location-dot text-xl"></i>
+                <div class="flex items-center shrink-0">
+                    <a href="{% url 'spots:home' %}" class="flex items-center space-x-2 group">
+                        <div class="w-9 h-9 xl:w-10 xl:h-10 rounded-2xl bg-gradient-to-tr from-teal-600 to-emerald-400 flex items-center justify-center text-white shadow-md shadow-teal-500/20 group-hover:scale-105 transition shrink-0">
+                            <i class="fa-solid fa-location-dot text-base xl:text-lg"></i>
                         </div>
                         <div>
-                            <span class="text-2xl font-black tracking-tight text-slate-900 flex items-center">
+                            <span class="text-lg xl:text-xl font-black tracking-tight text-slate-900 flex items-center whitespace-nowrap">
                                 Tunis<span class="text-teal-600">Spot</span>
-                                <span class="ml-1.5 text-[10px] uppercase font-bold tracking-widest px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">TN</span>
+                                <span class="ml-1 text-[10px] uppercase font-bold tracking-widest px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">TN</span>
                             </span>
-                            <span class="block text-[11px] font-medium text-slate-600 tracking-tight -mt-1">Guide de loisirs & bons plans</span>
+                            <span class="hidden 2xl:block text-[11px] font-medium text-slate-600 tracking-tight -mt-1 whitespace-nowrap">Guide de loisirs & bons plans</span>
                         </div>
                     </a>
                 </div>
 
-                <!-- Desktop Search Pill -->
-                <div class="hidden md:flex flex-1 max-w-md mx-8">
+                <!-- Desktop Search Pill (full on >=1536px, icon button below so nav links never collide) -->
+                <div class="hidden 2xl:flex flex-1 min-w-[180px] max-w-xs">
                     <form action="{% url 'spots:spot_list' %}" method="GET" class="w-full relative">
-                        <input type="text" name="q" placeholder="Rechercher un restaurant, café, plage, quartier..." 
-                               class="w-full pl-11 pr-24 py-2.5 text-sm bg-slate-100/80 hover:bg-slate-100 focus:bg-white border border-transparent focus:border-teal-500 rounded-full transition outline-none focus:ring-2 focus:ring-teal-500/20">
-                        <div class="absolute left-4 top-1/2 -translate-y-1/2 text-slate-600">
+                        <input type="text" name="q" placeholder="Rechercher un spot..." 
+                               class="w-full pl-9 pr-14 py-2 text-xs bg-slate-100/80 hover:bg-slate-100 focus:bg-white border border-transparent focus:border-teal-500 rounded-full transition outline-none focus:ring-2 focus:ring-teal-500/20">
+                        <div class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-xs">
                             <i class="fa-solid fa-magnifying-glass"></i>
                         </div>
-                        <button type="submit" class="absolute right-1.5 top-1/2 -translate-y-1/2 px-3.5 py-1.5 text-xs font-semibold bg-slate-900 text-white rounded-full hover:bg-teal-600 transition">
-                            Trouver
+                        <button type="submit" class="absolute right-1 top-1/2 -translate-y-1/2 px-2.5 py-1 text-[11px] font-semibold bg-slate-900 text-white rounded-full hover:bg-teal-600 transition">
+                            OK
                         </button>
                     </form>
                 </div>
 
                 <!-- Navigation Links -->
-                <nav class="hidden lg:flex items-center space-x-1">
-                    <a href="{% url 'spots:spot_list' %}" class="px-3 py-2 text-sm font-semibold text-slate-700 hover:text-teal-600 rounded-lg hover:bg-slate-50 transition">
-                        <i class="fa-solid fa-compass text-teal-600 mr-1.5"></i> Explorer
+                <nav class="hidden lg:flex items-center gap-0.5 xl:gap-1 shrink-0">
+                    <a href="{% url 'spots:spot_list' %}" class="px-2 py-1.5 text-xs xl:text-[13px] font-semibold text-slate-700 hover:text-teal-600 rounded-lg hover:bg-slate-50 transition whitespace-nowrap">
+                        <i class="fa-solid fa-compass text-teal-600 mr-1"></i>Explorer
                     </a>
-                    <a href="{% url 'itineraries:generator' %}" class="px-3 py-2 text-sm font-semibold text-slate-700 hover:text-teal-600 rounded-lg hover:bg-slate-50 transition">
-                        <i class="fa-solid fa-wand-magic-sparkles text-amber-500 mr-1.5"></i> Journée Parfaite
+                    <a href="{% url 'itineraries:generator' %}" class="px-2 py-1.5 text-xs xl:text-[13px] font-semibold text-slate-700 hover:text-teal-600 rounded-lg hover:bg-slate-50 transition whitespace-nowrap">
+                        <i class="fa-solid fa-wand-magic-sparkles text-amber-500 mr-1"></i>Journée Parfaite
                     </a>
-                    <a href="{% url 'transports:comparator' %}" class="px-3 py-2 text-sm font-semibold text-slate-700 hover:text-teal-600 rounded-lg hover:bg-slate-50 transition">
-                        <i class="fa-solid fa-train text-sky-600 mr-1.5"></i> Transports & TGM
+                    <a href="{% url 'transports:comparator' %}" class="px-2 py-1.5 text-xs xl:text-[13px] font-semibold text-slate-700 hover:text-teal-600 rounded-lg hover:bg-slate-50 transition whitespace-nowrap">
+                        <i class="fa-solid fa-train text-sky-600 mr-1"></i>Transports<span class="hidden 2xl:inline"> & TGM</span>
                     </a>
-                    <a href="{% url 'events:event_list' %}" class="px-3 py-2 text-sm font-semibold text-slate-700 hover:text-teal-600 rounded-lg hover:bg-slate-50 transition">
-                        <i class="fa-solid fa-ticket text-rose-500 mr-1.5"></i> Événements & Bons Plans
+                    <a href="{% url 'events:event_list' %}" class="px-2 py-1.5 text-xs xl:text-[13px] font-semibold text-slate-700 hover:text-teal-600 rounded-lg hover:bg-slate-50 transition whitespace-nowrap">
+                        <i class="fa-solid fa-ticket text-rose-500 mr-1"></i>Événements<span class="hidden 2xl:inline"> & Bons Plans</span>
                     </a>
-                    <a href="{% url 'spots:random_spot' %}" class="px-3 py-2 text-sm font-bold text-amber-600 bg-amber-50 hover:bg-amber-100 rounded-full transition flex items-center shadow-sm">
-                        <i class="fa-solid fa-dice mr-1.5 text-base animate-pulse"></i> Au Hasard 🎲
+                    <a href="{% url 'spots:guide_pratique' %}" class="px-2 py-1.5 text-xs xl:text-[13px] font-semibold text-slate-700 hover:text-teal-600 rounded-lg hover:bg-slate-50 transition whitespace-nowrap">
+                        🧭 Guide<span class="hidden xl:inline"> Pratique</span>
+                    </a>
+                    <a href="{% url 'spots:random_spot' %}" class="px-2.5 py-1.5 text-xs xl:text-[13px] font-bold text-amber-600 bg-amber-50 hover:bg-amber-100 rounded-full transition flex items-center shadow-sm whitespace-nowrap shrink-0">
+                        <i class="fa-solid fa-dice mr-1 text-sm animate-pulse"></i>Au Hasard 🎲
                     </a>
                 </nav>
 
                 <!-- Right Actions / User Menu -->
-                <div class="flex items-center space-x-3">
+                <div class="flex items-center space-x-1.5 xl:space-x-2.5 shrink-0">
+                    <a href="{% url 'spots:spot_list' %}" class="2xl:hidden p-2 text-slate-500 hover:text-teal-600 hover:bg-slate-100 rounded-full transition" title="Rechercher un spot">
+                        <i class="fa-solid fa-magnifying-glass text-base xl:text-lg"></i>
+                    </a>
                     {% if user.is_authenticated %}
                         <!-- Notifications -->
-                        <a href="{% url 'users:notifications' %}" class="relative p-2.5 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-full transition">
-                            <i class="fa-regular fa-bell text-lg"></i>
+                        <a href="{% url 'users:notifications' %}" class="relative p-2 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-full transition">
+                            <i class="fa-regular fa-bell text-base xl:text-lg"></i>
                             {% if notifs_unread_count > 0 %}
-                                <span class="absolute top-1 right-1 w-5 h-5 bg-rose-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center animate-bounce">
+                                <span class="absolute top-1 right-1 w-4 h-4 bg-rose-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center animate-bounce">
                                     {{ notifs_unread_count }}
                                 </span>
                             {% endif %}
                         </a>
 
                         <!-- Favorites -->
-                        <a href="{% url 'itineraries:favoris' %}" class="p-2.5 text-slate-500 hover:text-rose-500 hover:bg-rose-50 rounded-full transition" title="Mes Favoris">
-                            <i class="fa-regular fa-heart text-lg"></i>
+                        <a href="{% url 'itineraries:favoris' %}" class="p-2 text-slate-500 hover:text-rose-500 hover:bg-rose-50 rounded-full transition" title="Mes Favoris">
+                            <i class="fa-regular fa-heart text-base xl:text-lg"></i>
                         </a>
 
                         <!-- User Profile Dropdown Pill -->
                         <div class="relative group">
-                            <button class="flex items-center space-x-2.5 pl-2 pr-3 py-1.5 bg-slate-100 hover:bg-slate-200/80 rounded-full border border-slate-200/70 transition">
+                            <button class="flex items-center space-x-2 pl-1.5 pr-2.5 py-1.5 bg-slate-100 hover:bg-slate-200/80 rounded-full border border-slate-200/70 transition">
                                 {% if user.avatar_display %}
                                 <img src="{{ user.avatar_display }}" 
-                                     alt="{{ user.username }}" class="w-8 h-8 rounded-full object-cover ring-2 ring-teal-500/40">
+                                     alt="{{ user.username }}" class="w-8 h-8 rounded-full object-cover ring-2 ring-teal-500/40 shrink-0">
                                 {% else %}
-                                <div class="w-8 h-8 rounded-full bg-slate-200 text-slate-600 ring-2 ring-teal-500/40 flex items-center justify-center text-xs font-bold">
+                                <div class="w-8 h-8 rounded-full bg-slate-200 text-slate-600 ring-2 ring-teal-500/40 flex items-center justify-center text-xs font-bold shrink-0">
                                     <i class="fa-solid fa-user"></i>
                                 </div>
                                 {% endif %}
-                                <div class="text-left hidden sm:block">
-                                    <span class="block text-xs font-bold text-slate-800 leading-tight">{{ user.username }}</span>
-                                    <span class="block text-[10px] font-semibold text-teal-600 flex items-center">
+                                <div class="text-left hidden sm:block max-w-[105px]">
+                                    <span class="block text-xs font-bold text-slate-800 leading-tight truncate">{{ user.username }}</span>
+                                    <span class="block text-[10px] font-semibold text-teal-600 flex items-center whitespace-nowrap">
                                         <i class="fa-solid fa-trophy mr-1 text-[9px] text-amber-500"></i> {{ user.points }} pts
                                     </span>
                                 </div>
@@ -199,8 +213,17 @@
                                     <a href="{% url 'users:profil' %}" class="flex items-center px-4 py-2 hover:bg-slate-50 hover:text-teal-600">
                                         <i class="fa-solid fa-id-badge w-6 text-slate-400"></i> Passeport & Profil
                                     </a>
+                                    <a href="{% url 'users:recommandations' %}" class="flex items-center px-4 py-2 hover:bg-slate-50 hover:text-teal-600">
+                                        <i class="fa-solid fa-wand-magic-sparkles w-6 text-slate-400"></i> Mes recommandations
+                                    </a>
+                                    <a href="{% url 'users:securite' %}" class="flex items-center px-4 py-2 hover:bg-slate-50 hover:text-teal-600">
+                                        <i class="fa-solid fa-shield-halved w-6 text-slate-400"></i> Sécurité et sessions
+                                    </a>
                                     <a href="{% url 'itineraries:favoris' %}" class="flex items-center px-4 py-2 hover:bg-slate-50 hover:text-rose-600">
                                         <i class="fa-solid fa-heart w-6 text-slate-400"></i> Mes Lieux Favoris
+                                    </a>
+                                    <a href="{% url 'spots:avis_history' %}" class="flex items-center px-4 py-2 hover:bg-slate-50 hover:text-teal-600">
+                                        <i class="fa-solid fa-clock-rotate-left w-6 text-slate-400"></i> Historique des avis
                                     </a>
                                     <a href="{% url 'itineraries:my_itineraries' %}" class="flex items-center px-4 py-2 hover:bg-slate-50 hover:text-teal-600">
                                         <i class="fa-solid fa-route w-6 text-slate-400"></i> Mes Itinéraires
@@ -222,7 +245,7 @@
                                     </a>
                                     {% endif %}
 
-                                    {% if user.is_staff or user.role == 'ADMIN' %}
+                                    {% if acces_gestion_utilisateurs %}
                                     <a href="{% url 'dashboard:admin_users' %}" class="flex items-center px-4 py-2 hover:bg-indigo-50 hover:text-indigo-700 font-semibold text-indigo-600">
                                         <i class="fa-solid fa-users-gear w-6 text-indigo-500"></i> Gestion des Utilisateurs
                                     </a>
@@ -284,6 +307,9 @@
                     <a href="{% url 'events:event_list' %}" class="block px-3 py-2 rounded-lg text-sm font-semibold text-slate-800 hover:bg-slate-50">
                         <i class="fa-solid fa-ticket text-rose-500 mr-2"></i> Événements & Bons Plans
                     </a>
+                    <a href="{% url 'spots:guide_pratique' %}" class="block px-3 py-2 rounded-lg text-sm font-semibold text-slate-800 hover:bg-slate-50">
+                        🧭 Guide Pratique
+                    </a>
                     <a href="{% url 'spots:random_spot' %}" class="block px-3 py-2 rounded-lg text-sm font-bold text-amber-700 bg-amber-50">
                         <i class="fa-solid fa-dice text-amber-600 mr-2"></i> Laisse le hasard choisir 🎲
                     </a>
@@ -301,6 +327,9 @@
                     <a href="{% url 'itineraries:favoris' %}" class="block px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
                         <i class="fa-solid fa-heart text-rose-500 mr-2"></i> Mes Favoris
                     </a>
+                    <a href="{% url 'spots:avis_history' %}" class="block px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                        <i class="fa-solid fa-clock-rotate-left text-teal-600 mr-2"></i> Historique des avis
+                    </a>
                     <a href="{% url 'itineraries:my_itineraries' %}" class="block px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
                         <i class="fa-solid fa-route text-slate-400 mr-2"></i> Mes Itinéraires
                     </a>
@@ -316,7 +345,13 @@
                         <i class="fa-solid fa-shield-halved mr-2"></i> Back-Office & Modération
                     </a>
                     {% endif %}
-                    {% if user.is_staff or user.role == 'ADMIN' %}
+                    <a href="{% url 'users:recommandations' %}" class="block px-3 py-2 text-xs font-bold text-slate-700">
+                        <i class="fa-solid fa-wand-magic-sparkles mr-2"></i> Mes recommandations
+                    </a>
+                    <a href="{% url 'users:securite' %}" class="block px-3 py-2 text-xs font-bold text-slate-700">
+                        <i class="fa-solid fa-shield-halved mr-2"></i> Sécurité et sessions
+                    </a>
+                    {% if acces_gestion_utilisateurs %}
                     <a href="{% url 'dashboard:admin_users' %}" class="block px-3 py-2 text-xs font-bold text-indigo-700 bg-indigo-50 rounded-lg">
                         <i class="fa-solid fa-users-gear mr-2"></i> Gestion des Utilisateurs
                     </a>
@@ -430,7 +465,7 @@
                 <div class="flex space-x-6 mt-4 sm:mt-0">
                     <a href="#" class="hover:text-slate-400">Confidentialité</a>
                     <a href="#" class="hover:text-slate-400">Conditions</a>
-                    <a href="#" class="hover:text-slate-400">Guide du touriste</a>
+                    <a href="{% url 'spots:guide_pratique' %}" class="hover:text-slate-400">Guide du touriste</a>
                     <a href="#" class="hover:text-slate-400">Contact</a>
                 </div>
             </div>

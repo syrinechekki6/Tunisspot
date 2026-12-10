@@ -1,0 +1,64 @@
+<!-- Modal Export Spot — Toutes les listes des spots -->
+<div id="exportSpotsModal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4" onclick="if (event.target === this) this.classList.add('hidden')">
+    <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden text-left">
+        <div class="bg-slate-900 px-6 py-5 flex items-center justify-between text-white">
+            <div class="flex items-center gap-2.5">
+                <i class="fa-solid fa-file-export text-teal-400 text-lg"></i>
+                <div>
+                    <h3 class="text-base font-black">Export Spot</h3>
+                    <p class="text-[11px] text-slate-300">Exporter toutes les listes des spots existants</p>
+                </div>
+            </div>
+            <button type="button" onclick="document.getElementById('exportSpotsModal').classList.add('hidden')" class="text-slate-400 hover:text-white">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+        </div>
+
+        <div class="p-6 space-y-3">
+            <a href="{% url 'spots:export_spots' %}?format=pdf"
+               onclick="document.getElementById('exportSpotsModal').classList.add('hidden')"
+               class="flex items-center justify-between p-4 rounded-2xl border border-slate-200 hover:border-rose-300 hover:bg-rose-50/60 transition group">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center text-lg">
+                        <i class="fa-solid fa-file-pdf"></i>
+                    </div>
+                    <div>
+                        <p class="text-sm font-bold text-slate-900 group-hover:text-rose-700">Exporter en PDF</p>
+                        <p class="text-[11px] text-slate-500">Catalogue complet avec détails, menus et transports</p>
+                    </div>
+                </div>
+                <i class="fa-solid fa-download text-slate-400 group-hover:text-rose-600"></i>
+            </a>
+
+            <a href="{% url 'spots:export_spots' %}?format=csv"
+               onclick="document.getElementById('exportSpotsModal').classList.add('hidden')"
+               class="flex items-center justify-between p-4 rounded-2xl border border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/60 transition group">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center text-lg">
+                        <i class="fa-solid fa-file-csv"></i>
+                    </div>
+                    <div>
+                        <p class="text-sm font-bold text-slate-900 group-hover:text-emerald-700">Exporter en CSV (Excel)</p>
+                        <p class="text-[11px] text-slate-500">Tableau complet prêt pour Excel et Google Sheets</p>
+                    </div>
+                </div>
+                <i class="fa-solid fa-download text-slate-400 group-hover:text-emerald-600"></i>
+            </a>
+
+            <a href="{% url 'spots:export_spots' %}?format=json"
+               onclick="document.getElementById('exportSpotsModal').classList.add('hidden')"
+               class="flex items-center justify-between p-4 rounded-2xl border border-slate-200 hover:border-sky-300 hover:bg-sky-50/60 transition group">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-sky-100 text-sky-600 flex items-center justify-center text-lg">
+                        <i class="fa-solid fa-file-code"></i>
+                    </div>
+                    <div>
+                        <p class="text-sm font-bold text-slate-900 group-hover:text-sky-700">Exporter en JSON</p>
+                        <p class="text-[11px] text-slate-500">Données structurées complètes des spots</p>
+                    </div>
+                </div>
+                <i class="fa-solid fa-download text-slate-400 group-hover:text-sky-600"></i>
+            </a>
+        </div>
+    </div>
+</div>

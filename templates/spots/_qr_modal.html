@@ -1,0 +1,41 @@
+<!-- Modal QR Code Tous les Spots -->
+<div id="spotsQrModal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4" onclick="if (event.target === this) this.classList.add('hidden')">
+    <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden text-left">
+        <div class="bg-slate-900 px-6 py-5 flex items-center justify-between text-white">
+            <div class="flex items-center gap-2.5">
+                <i class="fa-solid fa-qrcode text-teal-400 text-lg"></i>
+                <div>
+                    <h3 class="text-base font-black">QR Code — Tous les Spots</h3>
+                    <p class="text-[11px] text-slate-300">Scannez avec n'importe quel téléphone pour voir tous les spots</p>
+                </div>
+            </div>
+            <button type="button" onclick="document.getElementById('spotsQrModal').classList.add('hidden')" class="text-slate-400 hover:text-white cursor-pointer">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+        </div>
+        <div class="p-8 flex flex-col items-center justify-center gap-4">
+            <div class="p-4 bg-white rounded-2xl border-2 border-slate-200 shadow-sm">
+                <img id="spotsQrModalImg"
+                     src="{% url 'spots:spots_qr_image' %}"
+                     data-base-src="{% url 'spots:spots_qr_image' %}"
+                     alt="QR Code Tous les Spots"
+                     class="w-60 h-60">
+            </div>
+            <a href="{% url 'spots:spots_qr_page' %}" class="text-xs font-bold text-teal-700 hover:text-teal-800 hover:underline flex items-center gap-1.5">
+                <i class="fa-solid fa-up-right-from-square"></i>
+                <span>Ouvrir la page QR Code &amp; lien direct</span>
+            </a>
+        </div>
+    </div>
+</div>
+<script>
+    function openSpotsQrModal() {
+        var modal = document.getElementById('spotsQrModal');
+        var img = document.getElementById('spotsQrModalImg');
+        if (img) {
+            var baseSrc = img.getAttribute('data-base-src') || img.src.split('?')[0];
+            img.src = baseSrc + '?t=' + Date.now();
+        }
+        if (modal) modal.classList.remove('hidden');
+    }
+</script>

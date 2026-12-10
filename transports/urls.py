@@ -1,5 +1,5 @@
 from django.urls import path
-from . import views
+from . import gestion_views, views
 
 app_name = 'transports'
 
@@ -9,4 +9,36 @@ urlpatterns = [
     path('stations/nouvelle/', views.station_create, name='station_create'),
     path('stations/<int:pk>/modifier/', views.station_edit, name='station_edit'),
     path('stations/<int:pk>/supprimer/', views.station_delete, name='station_delete'),
+    path('itineraire/', gestion_views.itineraire, name='itineraire'),
+    path('couverture/', gestion_views.couverture, name='couverture'),
+    path('couverture/generer/', gestion_views.generer_dessertes, name='generer_dessertes'),
+    path('statistiques/', gestion_views.statistiques, name='statistiques'),
+    path('historique/', gestion_views.historique, name='historique'),
+    path('historique/<int:pk>/supprimer/', gestion_views.trajet_delete, name='trajet_delete'),
+    path('stations/', gestion_views.stations, name='stations'),
+    path('lignes/', gestion_views.lignes, name='lignes'),
+    path('lignes/nouveau/', gestion_views.ligne_create, name='ligne_create'),
+    path('lignes/<int:pk>/modifier/', gestion_views.ligne_edit, name='ligne_edit'),
+    path('lignes/<int:pk>/supprimer/', gestion_views.ligne_delete, name='ligne_delete'),
+    path('lignes/<int:pk>/analyse/', gestion_views.ligne_analyse, name='ligne_analyse'),
+    path('lignes/<int:pk>/reordonner/', gestion_views.ligne_reordonner, name='ligne_reordonner'),
+    path('departs/', gestion_views.departs, name='departs'),
+    path('accessibilite/', gestion_views.accessibilite, name='accessibilite'),
+    path('simulation/', gestion_views.simulation_vue, name='simulation'),
+    path('alertes/', gestion_views.mes_alertes, name='mes_alertes'),
+    path('alertes/suivre/', gestion_views.suivre, name='suivre'),
+    path('alertes/<int:pk>/supprimer/', gestion_views.ne_plus_suivre, name='ne_plus_suivre'),
+    path('perturbations/', gestion_views.perturbations, name='perturbations'),
+    path('perturbations/nouvelle/', gestion_views.perturbation_create, name='perturbation_create'),
+    path('perturbations/<int:pk>/modifier/', gestion_views.perturbation_edit, name='perturbation_edit'),
+    path('perturbations/<int:pk>/supprimer/', gestion_views.perturbation_delete, name='perturbation_delete'),
+    path('perturbations/<int:pk>/lever/', gestion_views.perturbation_cloturer, name='perturbation_cloturer'),
+    path('moyens/', gestion_views.moyens, name='moyens'),
+    path('moyens/nouveau/', gestion_views.moyen_create, name='moyen_create'),
+    path('moyens/<int:pk>/modifier/', gestion_views.moyen_edit, name='moyen_edit'),
+    path('moyens/<int:pk>/supprimer/', gestion_views.moyen_delete, name='moyen_delete'),
+    path('dessertes/', gestion_views.dessertes, name='dessertes'),
+    path('dessertes/nouveau/', gestion_views.desserte_create, name='desserte_create'),
+    path('dessertes/<int:pk>/modifier/', gestion_views.desserte_edit, name='desserte_edit'),
+    path('dessertes/<int:pk>/supprimer/', gestion_views.desserte_delete, name='desserte_delete'),
 ]

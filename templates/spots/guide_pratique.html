@@ -1,0 +1,287 @@
+{% extends 'base.html' %}
+
+{% block title %}Guide Pratique du Touriste à Tunis - TunisSpot{% endblock %}
+
+{% block content %}
+<!-- HERO HEADER -->
+<section class="relative bg-slate-950 text-white py-14 lg:py-18 overflow-hidden border-b border-slate-800">
+    <div class="absolute inset-0 bg-gradient-to-br from-teal-950/60 via-slate-950 to-amber-950/30 pointer-events-none"></div>
+    <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="max-w-3xl">
+            <span class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-teal-500/20 border border-teal-400/30 text-teal-300 text-xs font-bold uppercase tracking-wider mb-4">
+                <span>🧭</span>
+                <span>Essentiel Voyageur • Grand Tunis</span>
+            </span>
+            <h1 class="text-3xl sm:text-5xl font-black tracking-tight mb-4">
+                Guide Pratique à Tunis
+            </h1>
+            <p class="text-slate-300 text-sm sm:text-base leading-relaxed">
+                Tout ce qu'il faut savoir pour profiter de votre séjour à Tunis en toute sérénité : numéros d'urgence, codes culturels, arnaques à éviter, expressions en arabe tunisien et pharmacies de garde.
+            </p>
+        </div>
+
+        <!-- Quick Anchor Navigation -->
+        <div class="mt-8 flex flex-wrap gap-2.5">
+            <a href="#urgences" class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/30 text-rose-200 text-xs sm:text-sm font-bold transition">
+                <span>🚨</span> Numéros d'urgence
+            </a>
+            <a href="#usages" class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/30 text-amber-200 text-xs sm:text-sm font-bold transition">
+                <span>💡</span> Usages locaux
+            </a>
+            <a href="#arnaques" class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-orange-500/20 hover:bg-orange-500/30 border border-orange-400/30 text-orange-200 text-xs sm:text-sm font-bold transition">
+                <span>⚠️</span> Arnaques à éviter
+            </a>
+            <a href="#arabe" class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-teal-500/20 hover:bg-teal-500/30 border border-teal-400/30 text-teal-200 text-xs sm:text-sm font-bold transition">
+                <span>🗣️</span> Phrases en arabe
+            </a>
+            <a href="#pharmacies" class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/30 text-emerald-200 text-xs sm:text-sm font-bold transition">
+                <span>💊</span> Pharmacies de garde
+            </a>
+        </div>
+    </div>
+</section>
+
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-16">
+
+    <!-- 1. NUMÉROS D'URGENCE -->
+    <section id="urgences" class="scroll-mt-24">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
+            <div>
+                <span class="text-xs font-extrabold uppercase tracking-wider text-rose-600">Assistance immédiate</span>
+                <h2 class="text-2xl sm:text-3xl font-black text-slate-900 mt-1">
+                    🚨 Les numéros d'urgence
+                </h2>
+                <p class="text-sm text-slate-600 mt-1">
+                    Appels gratuits 24h/24 depuis n'importe quel téléphone fixe ou mobile en Tunisie.
+                </p>
+            </div>
+            <div class="px-4 py-2 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold">
+                <i class="fa-solid fa-circle-info mr-1.5"></i> Indicatif Tunisie : <strong>+216</strong>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            {% for item in urgence_numbers %}
+            <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm hover:shadow-lg transition flex flex-col justify-between">
+                <div>
+                    <div class="flex items-center justify-between mb-4">
+                        <div class="w-12 h-12 rounded-2xl flex items-center justify-center text-xl
+                            {% if item.color == 'rose' %}bg-rose-50 text-rose-600
+                            {% elif item.color == 'red' %}bg-red-50 text-red-600
+                            {% elif item.color == 'amber' %}bg-amber-50 text-amber-600
+                            {% else %}bg-sky-50 text-sky-600{% endif %}">
+                            <i class="fa-solid {{ item.icon }}"></i>
+                        </div>
+                        <span class="text-3xl font-black tracking-tight text-slate-900">{{ item.numero }}</span>
+                    </div>
+                    <h3 class="text-base font-bold text-slate-900 mb-1.5">{{ item.titre }}</h3>
+                    <p class="text-xs text-slate-600 leading-relaxed">{{ item.detail }}</p>
+                </div>
+                <a href="tel:{{ item.numero }}" class="mt-5 w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-rose-600 text-white text-xs font-bold transition">
+                    <i class="fa-solid fa-phone"></i>
+                    <span>Appeler le {{ item.numero }}</span>
+                </a>
+            </div>
+            {% endfor %}
+        </div>
+
+        <div class="mt-5 bg-slate-100 rounded-2xl p-4 text-xs sm:text-sm text-slate-700 flex items-start gap-3">
+            <i class="fa-solid fa-lightbulb text-amber-500 text-base mt-0.5"></i>
+            <p>
+                <strong>Conseil pratique :</strong> En cas d'appel d'urgence, indiquez clairement le quartier (ex. <em>Médina, Avenue Habib Bourguiba, La Marsa, Lac 1</em>) et un point de repère visible (café, hôtel, station TGM). Gardez toujours une photo de votre passeport et le numéro de votre assurance voyage sur votre téléphone.
+            </p>
+        </div>
+    </section>
+
+    <!-- 2. USAGES LOCAUX À TUNIS -->
+    <section id="usages" class="scroll-mt-24">
+        <div class="mb-6">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-amber-600">Culture & Vie quotidienne</span>
+            <h2 class="text-2xl sm:text-3xl font-black text-slate-900 mt-1">
+                💡 Les usages locaux à Tunis
+            </h2>
+            <p class="text-sm text-slate-600 mt-1">
+                Les habitudes à connaître pour voyager avec aisance et respect dans le Grand Tunis.
+            </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            {% for usage in usages_locaux %}
+            <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm hover:shadow-md transition">
+                <div class="w-11 h-11 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center text-lg mb-4">
+                    <i class="fa-solid {{ usage.icone }}"></i>
+                </div>
+                <h3 class="text-base font-bold text-slate-900 mb-2">{{ usage.titre }}</h3>
+                <p class="text-sm text-slate-600 leading-relaxed">{{ usage.texte }}</p>
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+
+    <!-- 3. ARNAQUES À ÉVITER -->
+    <section id="arnaques" class="scroll-mt-24">
+        <div class="mb-6">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-orange-600">Prévention & Vigilance</span>
+            <h2 class="text-2xl sm:text-3xl font-black text-slate-900 mt-1">
+                ⚠️ Les arnaques à éviter
+            </h2>
+            <p class="text-sm text-slate-600 mt-1">
+                Tunis est globalement accueillante, mais quelques pièges touristiques classiques méritent votre attention.
+            </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            {% for arnaque in arnaques_eviter %}
+            <div class="bg-white rounded-3xl border border-orange-200/80 p-6 shadow-sm flex items-start gap-4">
+                <div class="w-11 h-11 rounded-2xl bg-orange-50 text-orange-600 flex items-center justify-center text-lg shrink-0">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                </div>
+                <div class="flex-1">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                        <h3 class="text-base font-bold text-slate-900">{{ arnaque.titre }}</h3>
+                        <span class="px-2.5 py-0.5 rounded-full bg-orange-100 text-orange-800 text-[11px] font-bold">
+                            {{ arnaque.niveau }}
+                        </span>
+                    </div>
+                    <p class="text-sm text-slate-600 leading-relaxed">{{ arnaque.conseil }}</p>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+
+    <!-- 4. PHRASES UTILES EN ARABE -->
+    <section id="arabe" class="scroll-mt-24">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
+            <div>
+                <span class="text-xs font-extrabold uppercase tracking-wider text-teal-600">Derja Tunisienne</span>
+                <h2 class="text-2xl sm:text-3xl font-black text-slate-900 mt-1">
+                    🗣️ Les phrases utiles en arabe
+                </h2>
+                <p class="text-sm text-slate-600 mt-1">
+                    Quelques mots en dialecte tunisien suffisent pour créer un vrai sourire et faciliter vos déplacements.
+                </p>
+            </div>
+            <div class="w-full md:w-72 relative">
+                <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                <input id="phraseSearch" type="text" placeholder="Filtrer une phrase (ex: taxi, merci)..."
+                       class="w-full pl-9 pr-4 py-2.5 text-sm bg-white border border-slate-200 rounded-2xl focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20">
+            </div>
+        </div>
+
+        <div id="phrasesGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {% for phrase in phrases_arabes %}
+            <div class="phrase-card bg-white rounded-2xl border border-slate-200 p-5 shadow-sm hover:border-teal-300 transition flex flex-col justify-between"
+                 data-search="{{ phrase.fr|lower }} {{ phrase.phonetique|lower }} {{ phrase.categorie|lower }}">
+                <div>
+                    <div class="flex items-center justify-between gap-2 mb-2">
+                        <span class="px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-700 text-[11px] font-bold">
+                            {{ phrase.categorie }}
+                        </span>
+                        <button type="button"
+                                onclick="copyPhrase('{{ phrase.phonetique|escapejs }} — {{ phrase.ar|escapejs }}', this)"
+                                class="text-xs font-semibold text-slate-400 hover:text-teal-600 transition cursor-pointer"
+                                title="Copier la phrase">
+                            <i class="fa-regular fa-copy mr-1"></i>Copier
+                        </button>
+                    </div>
+                    <p class="text-sm font-bold text-slate-900">{{ phrase.fr }}</p>
+                    <p class="text-base font-extrabold text-teal-700 mt-1">{{ phrase.phonetique }}</p>
+                </div>
+                <p class="text-xl font-bold text-slate-800 text-right mt-3 pt-2 border-t border-slate-100" dir="rtl" lang="ar">
+                    {{ phrase.ar }}
+                </p>
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+
+    <!-- 5. PHARMACIES DE GARDE -->
+    <section id="pharmacies" class="scroll-mt-24">
+        <div class="mb-6">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-600">Santé & Permanence</span>
+            <h2 class="text-2xl sm:text-3xl font-black text-slate-900 mt-1">
+                💊 Les pharmacies de garde
+            </h2>
+            <p class="text-sm text-slate-600 mt-1">
+                Comprendre le fonctionnement des pharmacies de jour, de nuit et de garde à Tunis selon votre quartier.
+            </p>
+        </div>
+
+        <!-- How it works banner -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+            <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-5">
+                <p class="text-xs font-extrabold uppercase tracking-wider text-emerald-700 mb-1">1. Pharmacies de Jour</p>
+                <p class="text-sm text-emerald-950">Ouvertes en journée (env. 08h30–19h30 en semaine et samedi matin). Repérables à leur croix verte.</p>
+            </div>
+            <div class="bg-teal-50 border border-teal-200 rounded-2xl p-5">
+                <p class="text-xs font-extrabold uppercase tracking-wider text-teal-700 mb-1">2. Pharmacies de Nuit</p>
+                <p class="text-sm text-teal-950">Assurent la permanence nocturne (env. 19h30–08h30). Leur enseigne lumineuse verte reste allumée toute la nuit.</p>
+            </div>
+            <div class="bg-slate-900 text-white rounded-2xl p-5">
+                <p class="text-xs font-extrabold uppercase tracking-wider text-amber-400 mb-1">3. Dimanches & Jours Fériés</p>
+                <p class="text-sm text-slate-200">Un roulement officiel existe par quartier : la liste et l'adresse de la pharmacie de garde du jour sont affichées sur la vitrine de chaque officine.</p>
+            </div>
+        </div>
+
+        <!-- Zones list -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            {% for pz in pharmacies_zones %}
+            <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm flex flex-col justify-between">
+                <div>
+                    <div class="flex items-center gap-2.5 mb-2">
+                        <span class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                            <i class="fa-solid fa-kit-medical"></i>
+                        </span>
+                        <h3 class="text-base font-bold text-slate-900">{{ pz.zone }}</h3>
+                    </div>
+                    <p class="text-xs font-semibold text-teal-700 mb-2">{{ pz.quartiers }}</p>
+                    <span class="inline-block px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[11px] font-semibold mb-3">
+                        {{ pz.type }}
+                    </span>
+                    <p class="text-xs text-slate-600 leading-relaxed">{{ pz.conseil }}</p>
+                </div>
+                <a href="https://www.google.com/maps/search/{{ pz.map_query }}" target="_blank" rel="noopener noreferrer"
+                   class="mt-5 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">
+                    <i class="fa-solid fa-map-location-dot"></i>
+                    <span>Localiser sur la carte</span>
+                </a>
+            </div>
+            {% endfor %}
+        </div>
+
+        <div class="mt-6 bg-white border border-slate-200 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="text-xs sm:text-sm text-slate-700">
+                <strong class="text-slate-900"><i class="fa-solid fa-user-doctor text-emerald-600 mr-1.5"></i>Besoin d'un transport vers une pharmacie ?</strong>
+                Comparez les taxis, TGM et trajets les plus rapides depuis votre position.
+            </div>
+            <a href="{% url 'transports:comparator' %}" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-teal-600 text-white text-xs font-bold transition shrink-0">
+                <i class="fa-solid fa-route"></i>
+                <span>Ouvrir le Comparateur Transports</span>
+            </a>
+        </div>
+    </section>
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.getElementById('phraseSearch')?.addEventListener('input', function(e) {
+        const q = e.target.value.trim().toLowerCase();
+        document.querySelectorAll('.phrase-card').forEach(card => {
+            const text = card.dataset.search || '';
+            card.style.display = text.includes(q) ? '' : 'none';
+        });
+    });
+
+    function copyPhrase(text, btn) {
+        if (!navigator.clipboard) return;
+        navigator.clipboard.writeText(text).then(() => {
+            const original = btn.innerHTML;
+            btn.innerHTML = '<i class="fa-solid fa-check text-emerald-600 mr-1"></i>Copié';
+            setTimeout(() => { btn.innerHTML = original; }, 1500);
+        });
+    }
+</script>
+{% endblock %}

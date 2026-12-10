@@ -1,0 +1,253 @@
+{% extends 'base.html' %}
+
+{% block title %}Générateur de Journée Parfaite à Tunis - TunisSpot{% endblock %}
+
+{% block content %}
+<div class="bg-gradient-to-r from-teal-900 via-slate-900 to-slate-950 text-white py-16">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center max-w-3xl">
+        <div class="inline-flex items-center space-x-2 px-4 py-1.5 rounded-full bg-teal-500/20 text-teal-300 text-xs font-bold mb-4 border border-teal-500/30">
+            <i class="fa-solid fa-wand-magic-sparkles text-amber-400"></i>
+            <span>Algorithme de Loisirs TunisSpot (RF16)</span>
+        </div>
+        <h1 class="text-3xl sm:text-5xl font-black tracking-tight leading-tight">
+            Générateur de Journée Parfaite
+        </h1>
+        <p class="text-sm sm:text-base text-slate-300 mt-3 leading-relaxed">
+            Dites-nous ce qui vous fait envie, votre budget et votre rythme. Notre moteur calcule un programme complet étape par étape (café, visite, déjeuner, coucher de soleil) en minimisant les trajets.
+        </p>
+    </div>
+</div>
+
+<div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 -mt-8 space-y-8">
+    <!-- AI CONVERSATIONAL RAG ASSISTANT (IA-3) -->
+    <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-xl border border-indigo-100 text-slate-800">
+        <div class="flex items-center justify-between mb-3">
+            <div class="flex items-center space-x-2">
+                <span class="w-8 h-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center text-sm"><i class="fa-solid fa-robot"></i></span>
+                <div>
+                    <h2 class="text-base font-black text-slate-900">Assistant IA Conversationnel (RAG Local + Météo)</h2>
+                    <p class="text-xs text-slate-500">Décrivez votre sortie idéale en langage naturel : l'IA analyse vos envies, la météo à Tunis et les vrais lieux de la base.</p>
+                </div>
+            </div>
+        </div>
+        <form action="{% url 'itineraries:generator' %}" method="GET" class="flex flex-col sm:flex-row gap-3">
+            <input type="text" name="prompt_ia" value="{{ prompt_ia|default:'' }}" placeholder="Ex: Une après-midi calme vue mer à Sidi Bou Saïd pour 40 DT..." class="flex-1 px-4 py-3 text-sm bg-slate-50 border border-slate-200 rounded-2xl focus:outline-none focus:border-indigo-500">
+            <button type="submit" class="px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs rounded-2xl shadow transition flex items-center justify-center space-x-2">
+                <i class="fa-solid fa-sparkles"></i>
+                <span>Générer avec l'IA</span>
+            </button>
+        </form>
+
+        {% if rag_result %}
+        <div class="mt-6 pt-6 border-t border-slate-100 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-2 text-xs font-bold">
+                    <span class="px-3 py-1 rounded-full bg-sky-50 text-sky-700 border border-sky-200">
+                        🌤️ Tunis : {{ rag_result.weather.temp_c }}°C — {{ rag_result.weather.label }}
+                    </span>
+                    <span class="px-3 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+                        💰 Budget estimé : ~{{ rag_result.total_budget }} DT
+                    </span>
+                    <span class="px-3 py-1 rounded-full bg-teal-50 text-teal-700 border border-teal-200">
+                        ⏱️ {{ rag_result.total_duration_min }} min • {{ rag_result.total_distance_km }} km
+                    </span>
+                </div>
+                <form action="{% url 'itineraries:generator_save' %}" method="POST">
+                    {% csrf_token %}
+                    <input type="hidden" name="titre" value="Sortie IA : {{ prompt_ia|truncatechars:45 }}">
+                    <input type="hidden" name="ambiance" value="IA Personnalisée">
+                    <input type="hidden" name="budget_dt" value="{{ rag_result.total_budget }}">
+                    {% for st in rag_result.steps %}
+                    <input type="hidden" name="spot_ids" value="{{ st.spot.id }}">
+                    {% endfor %}
+                    <button type="submit" class="px-4 py-2 bg-slate-900 hover:bg-indigo-600 text-white font-bold text-xs rounded-xl shadow transition">
+                        💾 Enregistrer cet itinéraire IA
+                    </button>
+                </form>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {% for st in rag_result.steps %}
+                <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex items-start space-x-3">
+                    <div class="w-8 h-8 rounded-xl bg-indigo-600 text-white font-black text-xs flex items-center justify-center flex-shrink-0">{{ st.ordre }}</div>
+                    <div class="flex-1 min-w-0">
+                        <span class="text-[11px] font-bold text-indigo-600">{{ st.moment }} • {{ st.duree_min }} min</span>
+                        <a href="{% url 'spots:spot_detail' st.spot.slug %}" class="block font-bold text-slate-900 text-sm hover:text-indigo-600 truncate">{{ st.spot.nom }}</a>
+                        <p class="text-xs text-slate-500">{{ st.spot.quartier.nom|default:"Grand Tunis" }} • ~{{ st.spot.prix_moyen }} DT</p>
+                        <p class="text-[11px] text-slate-400 mt-1">Trajet : {{ st.duree_trajet }} min ({{ st.mode }}, {{ st.distance_km }} km)</p>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- GENERATOR FORM -->
+    <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-xl border border-slate-200 text-slate-800">
+        <form action="{% url 'itineraries:generator' %}" method="GET" class="space-y-6">
+            <input type="hidden" name="generate" value="1">
+
+            <!-- 1. Durée -->
+            <div>
+                <label class="block text-xs font-black text-slate-400 uppercase tracking-wider mb-2">1. Combien de temps avez-vous ?</label>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs font-bold">
+                    <label class="cursor-pointer">
+                        <input type="radio" name="duree" value="MATIN" {% if duree_choisie == 'MATIN' %}checked{% endif %} class="hidden peer">
+                        <div class="p-3.5 border-2 border-slate-200 rounded-2xl peer-checked:border-teal-500 peer-checked:bg-teal-50 text-center transition">
+                            <i class="fa-solid fa-sun text-amber-500 text-lg block mb-1"></i>
+                            <span>Matinée (3 heures)</span>
+                        </div>
+                    </label>
+                    <label class="cursor-pointer">
+                        <input type="radio" name="duree" value="APREM" {% if duree_choisie == 'APREM' %}checked{% endif %} class="hidden peer">
+                        <div class="p-3.5 border-2 border-slate-200 rounded-2xl peer-checked:border-teal-500 peer-checked:bg-teal-50 text-center transition">
+                            <i class="fa-solid fa-cloud-sun text-sky-500 text-lg block mb-1"></i>
+                            <span>Après-midi (4 heures)</span>
+                        </div>
+                    </label>
+                    <label class="cursor-pointer">
+                        <input type="radio" name="duree" value="JOURNEE" {% if duree_choisie == 'JOURNEE' %}checked{% endif %} class="hidden peer">
+                        <div class="p-3.5 border-2 border-slate-200 rounded-2xl peer-checked:border-teal-500 peer-checked:bg-teal-50 text-center transition">
+                            <i class="fa-solid fa-compass text-teal-600 text-lg block mb-1"></i>
+                            <span>Journée Complète</span>
+                        </div>
+                    </label>
+                </div>
+            </div>
+
+            <!-- 2. Budget -->
+            <div>
+                <label class="block text-xs font-black text-slate-400 uppercase tracking-wider mb-2">2. Quel est votre budget par personne ?</label>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs font-bold">
+                    <label class="cursor-pointer">
+                        <input type="radio" name="budget" value="ECO" {% if budget_choisi == 'ECO' %}checked{% endif %} class="hidden peer">
+                        <div class="p-3.5 border-2 border-slate-200 rounded-2xl peer-checked:border-teal-500 peer-checked:bg-teal-50 text-center transition">
+                            <span class="block text-base mb-1">🪙</span>
+                            <span>Économique (< 25 DT)</span>
+                        </div>
+                    </label>
+                    <label class="cursor-pointer">
+                        <input type="radio" name="budget" value="MOYEN" {% if budget_choisi == 'MOYEN' %}checked{% endif %} class="hidden peer">
+                        <div class="p-3.5 border-2 border-slate-200 rounded-2xl peer-checked:border-teal-500 peer-checked:bg-teal-50 text-center transition">
+                            <span class="block text-base mb-1">💳</span>
+                            <span>Moyen (25 - 60 DT)</span>
+                        </div>
+                    </label>
+                    <label class="cursor-pointer">
+                        <input type="radio" name="budget" value="PREMIUM" {% if budget_choisi == 'PREMIUM' %}checked{% endif %} class="hidden peer">
+                        <div class="p-3.5 border-2 border-slate-200 rounded-2xl peer-checked:border-teal-500 peer-checked:bg-teal-50 text-center transition">
+                            <span class="block text-base mb-1">✨</span>
+                            <span>Gourmand & Chic (> 60 DT)</span>
+                        </div>
+                    </label>
+                </div>
+            </div>
+
+            <!-- 3. Ambiance / Vibe -->
+            <div>
+                <label class="block text-xs font-black text-slate-400 uppercase tracking-wider mb-2">3. Quelle est l'ambiance recherchée ?</label>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs font-bold">
+                    <label class="cursor-pointer">
+                        <input type="radio" name="ambiance" value="ROMANTIQUE" {% if ambiance_choisie == 'ROMANTIQUE' %}checked{% endif %} class="hidden peer">
+                        <div class="p-3 border-2 border-slate-200 rounded-2xl peer-checked:border-teal-500 peer-checked:bg-teal-50 text-center transition">
+                            <span>🕯️ Romantique</span>
+                        </div>
+                    </label>
+                    <label class="cursor-pointer">
+                        <input type="radio" name="ambiance" value="CULTURE" {% if ambiance_choisie == 'CULTURE' %}checked{% endif %} class="hidden peer">
+                        <div class="p-3 border-2 border-slate-200 rounded-2xl peer-checked:border-teal-500 peer-checked:bg-teal-50 text-center transition">
+                            <span>🏛️ Médina & Histoire</span>
+                        </div>
+                    </label>
+                    <label class="cursor-pointer">
+                        <input type="radio" name="ambiance" value="DETENTE" {% if ambiance_choisie == 'DETENTE' %}checked{% endif %} class="hidden peer">
+                        <div class="p-3 border-2 border-slate-200 rounded-2xl peer-checked:border-teal-500 peer-checked:bg-teal-50 text-center transition">
+                            <span>🌊 Bord de Mer</span>
+                        </div>
+                    </label>
+                    <label class="cursor-pointer">
+                        <input type="radio" name="ambiance" value="FOODIE" {% if ambiance_choisie == 'FOODIE' %}checked{% endif %} class="hidden peer">
+                        <div class="p-3 border-2 border-slate-200 rounded-2xl peer-checked:border-teal-500 peer-checked:bg-teal-50 text-center transition">
+                            <span>🍽️ Foodie & Terroir</span>
+                        </div>
+                    </label>
+                </div>
+            </div>
+
+            <button type="submit" class="w-full py-4 bg-gradient-to-r from-teal-600 to-emerald-500 hover:from-teal-700 hover:to-emerald-600 text-white font-black text-sm rounded-2xl shadow-xl transition flex items-center justify-center space-x-2">
+                <i class="fa-solid fa-wand-magic-sparkles"></i>
+                <span>Générer mon programme parfait</span>
+            </button>
+        </form>
+    </div>
+
+    <!-- RESULT TIMELINE -->
+    {% if programme_genere %}
+    <div class="my-12 bg-white rounded-3xl p-6 sm:p-10 shadow-sm border border-slate-200">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-6 border-b border-slate-100 gap-4">
+            <div>
+                <span class="text-xs font-bold text-teal-600 uppercase tracking-wider">Votre programme sur-mesure</span>
+                <h2 class="text-2xl font-black text-slate-900 mt-1">Votre Journée de Rêve à Tunis</h2>
+            </div>
+            <form action="{% url 'itineraries:generator_save' %}" method="POST">
+                {% csrf_token %}
+                <input type="hidden" name="ambiance" value="{{ ambiance_choisie }}">
+                <input type="hidden" name="budget" value="{{ budget_choisi }}">
+                {% for etape in programme_genere %}
+                <input type="hidden" name="spot_ids" value="{{ etape.spot.id }}">
+                {% endfor %}
+                <button type="submit" class="px-5 py-2.5 bg-slate-900 hover:bg-teal-600 text-white font-bold text-xs rounded-xl shadow transition flex items-center space-x-2">
+                    <i class="fa-solid fa-bookmark"></i>
+                    <span>Enregistrer cet itinéraire</span>
+                </button>
+            </form>
+        </div>
+
+        <!-- Step-by-step Timeline -->
+        <div class="mt-8 relative pl-6 sm:pl-8 border-l-2 border-teal-500/30 space-y-8">
+            {% for etape in programme_genere %}
+            <div class="relative group">
+                <!-- Dot on line -->
+                <div class="absolute -left-[31px] sm:-left-[39px] top-1.5 w-7 h-7 rounded-full bg-teal-600 text-white font-bold text-xs flex items-center justify-center ring-4 ring-white shadow">
+                    {{ etape.ordre }}
+                </div>
+
+                <div class="bg-slate-50 hover:bg-white rounded-2xl p-5 border border-slate-200 transition shadow-sm hover:shadow-md">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between text-xs text-slate-500 mb-2 gap-1">
+                        <span class="font-bold text-teal-700">{{ etape.moment }}</span>
+                        <span class="font-semibold text-slate-400"><i class="fa-solid fa-clock mr-1"></i> {{ etape.duree }}</span>
+                    </div>
+
+                    <div class="flex items-start justify-between gap-4">
+                        <div>
+                            <a href="{% url 'spots:spot_detail' etape.spot.slug %}" class="font-black text-slate-900 text-lg hover:text-teal-600 transition block">
+                                {{ etape.spot.nom }}
+                            </a>
+                            <p class="text-xs text-slate-500 mt-0.5">
+                                <i class="fa-solid fa-location-dot text-teal-500 mr-1"></i> {{ etape.spot.quartier.nom|default:"Grand Tunis" }} • {{ etape.spot.fourchette_prix }}
+                            </p>
+                            <p class="text-xs text-slate-700 font-medium mt-2">
+                                👉 {{ etape.action }}
+                            </p>
+                        </div>
+                        <img src="{{ etape.spot.image_principale }}" alt="{{ etape.spot.nom }}" class="w-20 h-20 rounded-2xl object-cover flex-shrink-0">
+                    </div>
+
+                    <div class="mt-4 pt-3 border-t border-slate-200 flex items-center justify-between text-xs">
+                        <span class="text-slate-500 font-semibold">
+                            <i class="fa-solid fa-arrow-right text-teal-600 mr-1"></i> Transport suggéré : <b>{{ etape.transport }}</b>
+                        </span>
+                        <a href="{% url 'spots:spot_detail' etape.spot.slug %}" class="font-bold text-teal-600 hover:underline">
+                            Voir la fiche spot
+                        </a>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+</div>
+{% endblock %}

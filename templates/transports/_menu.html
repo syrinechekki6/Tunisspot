@@ -1,0 +1,22 @@
+{% with page=request.resolver_match.url_name %}
+<nav aria-label="Gestion des transports" class="mb-6 flex flex-wrap gap-2 text-xs font-bold">
+    <a href="{% url 'transports:comparator' %}" class="px-3 py-2 rounded-xl border {% if page == 'comparator' %}bg-teal-700 border-teal-700 text-white{% else %}bg-white border-slate-200 text-slate-600 hover:text-teal-700{% endif %}">Comparateur</a>
+    <a href="{% url 'transports:itineraire' %}" class="px-3 py-2 rounded-xl border {% if page == 'itineraire' %}bg-teal-700 border-teal-700 text-white{% else %}bg-white border-slate-200 text-slate-600 hover:text-teal-700{% endif %}">Itinéraire sur le réseau</a>
+    <a href="{% url 'transports:accessibilite' %}" class="px-3 py-2 rounded-xl border {% if page == 'accessibilite' %}bg-teal-700 border-teal-700 text-white{% else %}bg-white border-slate-200 text-slate-600 hover:text-teal-700{% endif %}">Accessibilité</a>
+    <a href="{% url 'transports:departs' %}" class="px-3 py-2 rounded-xl border {% if page == 'departs' %}bg-teal-700 border-teal-700 text-white{% else %}bg-white border-slate-200 text-slate-600 hover:text-teal-700{% endif %}">Prochains départs</a>
+    <a href="{% url 'transports:perturbations' %}" class="px-3 py-2 rounded-xl border {% if page == 'perturbations' %}bg-teal-700 border-teal-700 text-white{% else %}bg-white border-slate-200 text-slate-600 hover:text-teal-700{% endif %}">Perturbations</a>
+    <a href="{% url 'transports:stations' %}" class="px-3 py-2 rounded-xl border {% if page == 'stations' %}bg-teal-700 border-teal-700 text-white{% else %}bg-white border-slate-200 text-slate-600 hover:text-teal-700{% endif %}">Stations</a>
+    <a href="{% url 'transports:lignes' %}" class="px-3 py-2 rounded-xl border {% if page == 'lignes' %}bg-teal-700 border-teal-700 text-white{% else %}bg-white border-slate-200 text-slate-600 hover:text-teal-700{% endif %}">Lignes</a>
+    <a href="{% url 'transports:moyens' %}" class="px-3 py-2 rounded-xl border {% if page == 'moyens' %}bg-teal-700 border-teal-700 text-white{% else %}bg-white border-slate-200 text-slate-600 hover:text-teal-700{% endif %}">Moyens</a>
+    <a href="{% url 'transports:dessertes' %}" class="px-3 py-2 rounded-xl border {% if page == 'dessertes' %}bg-teal-700 border-teal-700 text-white{% else %}bg-white border-slate-200 text-slate-600 hover:text-teal-700{% endif %}">Lieux desservis</a>
+    {% if user.is_authenticated %}
+    <a href="{% url 'transports:historique' %}" class="px-3 py-2 rounded-xl border {% if page == 'historique' %}bg-teal-700 border-teal-700 text-white{% else %}bg-white border-slate-200 text-slate-600 hover:text-teal-700{% endif %}">Historique</a>
+    <a href="{% url 'transports:mes_alertes' %}" class="px-3 py-2 rounded-xl border {% if page == 'mes_alertes' %}bg-teal-700 border-teal-700 text-white{% else %}bg-white border-slate-200 text-slate-600 hover:text-teal-700{% endif %}">Mes alertes</a>
+    {% endif %}
+    {% if user.is_staff or user.role == 'ADMIN' %}
+    <a href="{% url 'transports:couverture' %}" class="px-3 py-2 rounded-xl border {% if page == 'couverture' %}bg-teal-700 border-teal-700 text-white{% else %}bg-white border-slate-200 text-slate-600 hover:text-teal-700{% endif %}">Couverture</a>
+    <a href="{% url 'transports:statistiques' %}" class="px-3 py-2 rounded-xl border {% if page == 'statistiques' %}bg-teal-700 border-teal-700 text-white{% else %}bg-white border-slate-200 text-slate-600 hover:text-teal-700{% endif %}">Statistiques</a>
+    <a href="{% url 'transports:simulation' %}" class="px-3 py-2 rounded-xl border {% if page == 'simulation' %}bg-teal-700 border-teal-700 text-white{% else %}bg-white border-slate-200 text-slate-600 hover:text-teal-700{% endif %}">Simulation</a>
+    {% endif %}
+</nav>
+{% endwith %}

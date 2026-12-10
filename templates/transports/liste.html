@@ -1,0 +1,76 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ titre }} - TunisSpot{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+    {% include 'transports/_menu.html' %}
+
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <h1 class="text-2xl font-black text-slate-900">{{ titre }}</h1>
+        <div class="flex flex-wrap gap-2 text-xs font-bold">
+            {% if exportable %}
+            <a href="{% querystring export='csv' page=None par=None %}" class="px-4 py-2 bg-white border border-slate-200 rounded-xl text-slate-600 hover:text-teal-700"><i class="fa-solid fa-file-csv mr-1"></i> CSV</a>
+            <a href="{% querystring export='pdf' page=None par=None %}" class="px-4 py-2 bg-white border border-slate-200 rounded-xl text-slate-600 hover:text-teal-700"><i class="fa-solid fa-file-pdf mr-1"></i> PDF</a>
+            {% endif %}
+            {% if creation %}
+            <a href="{{ creation.1 }}" class="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-xl"><i class="fa-solid fa-plus mr-1"></i> {{ creation.0 }}</a>
+            {% endif %}
+        </div>
+    </div>
+
+    <form method="GET" class="bg-white p-4 sm:p-6 rounded-3xl shadow-sm border border-slate-200">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {% for champ in form %}
+            <div>
+                <label for="{{ champ.id_for_label }}" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">{{ champ.label }}</label>
+                {{ champ }}
+                {% if champ.errors %}<p class="text-[11px] text-rose-600 font-semibold mt-1">Valeur invalide, filtre ignoré.</p>{% endif %}
+            </div>
+            {% endfor %}
+        </div>
+        <div class="mt-4 flex flex-wrap items-center gap-3 text-xs">
+            <button type="submit" class="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white font-bold rounded-xl">Filtrer</button>
+            <a href="{{ request.path }}" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold rounded-xl">Réinitialiser</a>
+            <label class="text-slate-500">Par page
+                <select name="par" onchange="this.form.submit()" class="ml-1 px-2 py-1.5 bg-slate-50 border border-slate-200 rounded-lg">{% for t in tailles %}<option {% if t == taille %}selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+            </label>
+            <span class="ml-auto font-bold text-slate-500">{{ page_obj.paginator.count }} résultat(s)</span>
+        </div>
+    </form>
+
+    <div class="bg-white rounded-3xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+                <thead>
+                    <tr class="bg-slate-50 border-b border-slate-200 text-slate-400 font-bold uppercase text-[10px] tracking-wider">
+                        {% for entete in entetes %}<th class="p-4">{{ entete }}</th>{% endfor %}
+                        {% if avec_actions %}<th class="p-4 text-right">Actions</th>{% endif %}
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 font-medium text-slate-700">
+                    {% for ligne in lignes %}
+                    <tr class="hover:bg-slate-50/80">
+                        {% for valeur in ligne.valeurs %}<td class="p-4">{{ valeur }}</td>{% endfor %}
+                        {% if avec_actions %}
+                        <td class="p-4 text-right whitespace-nowrap">
+                            {% for libelle, url, icone in ligne.actions %}
+                            {% if libelle in actions_post %}
+                            <form method="POST" action="{{ url }}" class="inline">{% csrf_token %}<button type="submit" title="{{ libelle }}" aria-label="{{ libelle }}" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700"><i class="fa-solid fa-{{ icone }}"></i></button></form>
+                            {% else %}
+                            <a href="{{ url }}" title="{{ libelle }}" aria-label="{{ libelle }}" class="inline-block px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600"><i class="fa-solid fa-{{ icone }}"></i></a>
+                            {% endif %}
+                            {% endfor %}
+                        </td>
+                        {% endif %}
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="9" class="p-8 text-center text-slate-400">Aucun résultat pour ces critères.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% include 'partials/pagination.html' %}
+    </div>
+</div>
+{% endblock %}

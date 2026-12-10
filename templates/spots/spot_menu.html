@@ -50,7 +50,65 @@
 </div>
 
 <!-- CONTENU DU MENU -->
-<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
+    <!-- STATISTIQUES + RECHERCHE & TRI DU MENU -->
+    <div class="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm space-y-4">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div class="p-3 rounded-2xl bg-slate-50">
+                <span class="text-[10px] font-bold uppercase text-slate-400">Total plats</span>
+                <p class="text-xl font-black text-slate-900">{{ menu_stats.menu_total }}</p>
+            </div>
+            <div class="p-3 rounded-2xl bg-slate-50">
+                <span class="text-[10px] font-bold uppercase text-slate-400">Prix min</span>
+                <p class="text-xl font-black text-emerald-600">{% if menu_stats.menu_prix_min is not None %}{{ menu_stats.menu_prix_min }} DT{% else %}-{% endif %}</p>
+            </div>
+            <div class="p-3 rounded-2xl bg-slate-50">
+                <span class="text-[10px] font-bold uppercase text-slate-400">Prix moyen</span>
+                <p class="text-xl font-black text-teal-600">{% if menu_stats.menu_prix_avg is not None %}{{ menu_stats.menu_prix_avg }} DT{% else %}-{% endif %}</p>
+            </div>
+            <div class="p-3 rounded-2xl bg-slate-50">
+                <span class="text-[10px] font-bold uppercase text-slate-400">Prix max</span>
+                <p class="text-xl font-black text-amber-600">{% if menu_stats.menu_prix_max is not None %}{{ menu_stats.menu_prix_max }} DT{% else %}-{% endif %}</p>
+            </div>
+        </div>
+
+        <form method="GET" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
+            <div class="lg:col-span-2">
+                <input type="text" name="q_plat" value="{{ q_plat|default:'' }}" placeholder="Rechercher un plat ou ingrédient..."
+                       class="w-full px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl">
+            </div>
+            <div>
+                <select name="categorie_plat" class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl">
+                    <option value="">Toutes catégories</option>
+                    {% for val, label in plat_categories %}
+                    <option value="{{ val }}" {% if selected_cat_plat == val %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <input type="number" step="0.5" min="0" name="prix_max_plat" value="{{ prix_max_plat|default:'' }}" placeholder="Prix max (DT)"
+                       class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl">
+            </div>
+            <div>
+                <select name="tri_plat" class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl">
+                    <option value="categorie" {% if selected_tri_plat == 'categorie' %}selected{% endif %}>Par catégorie</option>
+                    <option value="populaire" {% if selected_tri_plat == 'populaire' %}selected{% endif %}>Spécialités d'abord</option>
+                    <option value="prix_asc" {% if selected_tri_plat == 'prix_asc' %}selected{% endif %}>Prix croissant</option>
+                    <option value="prix_desc" {% if selected_tri_plat == 'prix_desc' %}selected{% endif %}>Prix décroissant</option>
+                </select>
+            </div>
+            <div class="flex items-center gap-2">
+                <label class="flex items-center gap-1.5 text-xs font-semibold text-slate-600 cursor-pointer whitespace-nowrap">
+                    <input type="checkbox" name="populaire" value="1" {% if populaire_only %}checked{% endif %} class="rounded text-amber-500">
+                    <span>Phare</span>
+                </label>
+                <button type="submit" class="flex-1 py-2 px-3 bg-slate-900 hover:bg-teal-600 text-white text-xs font-bold rounded-xl transition">
+                    Filtrer
+                </button>
+            </div>
+        </form>
+    </div>
+
     {% if menu_par_cat %}
         <div class="space-y-12">
             {% for cat_nom, plats in menu_par_cat.items %}

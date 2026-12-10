@@ -15,6 +15,24 @@ Ce projet implémente l'intégralité des **6 modules** et des fonctionnalités 
 * Profil de préférences de sortie : budget maximum (DT), ambiances préférées (romantique, terrasse, vue mer...), régimes alimentaires (halal, végétarien...).
 * Centre de notifications interactif.
 
+#### Gestion avancée des utilisateurs
+- **Journal et sessions** : connexions, échecs et actions importantes ; chaque utilisateur peut déconnecter ses autres sessions (`/users/securite/`).
+- **Cycle de vie** : suspension motivée avec échéance, archivage sans perte de données, rôles, permissions déléguées aux modérateurs, actions groupées.
+- **Recherche, filtres, tri, pagination et export PDF** (`/dashboard/admin/utilisateurs/`).
+- **Détecteur IA de comptes suspects** : Isolation Forest, score de 0 à 100 expliqué. Indicatif sous 200 comptes ; aucune sanction automatique.
+- **Profil de goûts IA** : texte libre structuré localement, puis recommandations (`/users/recommandations/`).
+
+Après une mise à jour du code : `pip install -r requirements.txt` puis `python manage.py migrate`.
+
+**Démonstration du détecteur** (données simulées, base séparée `db_demo.sqlite3`), en PowerShell :
+```powershell
+$env:TUNISSPOT_DEMO = "1"
+python manage.py creer_demo
+python manage.py evaluer_ia
+python manage.py runserver
+```
+Fermez ce terminal pour revenir à la base réelle.
+
 ### 2. Module 2 : Lieux, Établissements & Pépites Locales
 * **CRUD complet** des lieux et établissements (Créer, Consulter, Modifier, Supprimer).
 * Catégories avec icônes et quartiers emblématiques du Grand Tunis (Sidi Bou Saïd, La Marsa, Médina de Tunis, Carthage, Gammarth, Les Berges du Lac...).
@@ -66,7 +84,13 @@ Le fichier `tunisspot_tables_sqldeveloper.sql` contient le script DDL complet di
 
 ### 1. Prérequis
 * Python 3.10+ (ou version supérieure, testé avec Python 3.14)
-* Django 5+ / 6+
+* Django 6.1 (voir `requirements.txt`)
+
+```bash
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+```
 
 ### 2. Initialisation de la base et données de test
 La base de données SQLite embarquée est déjà configurée et peuplée avec des données de démonstration du Grand Tunis. Si vous souhaitez réinitialiser :
@@ -83,11 +107,28 @@ Rendez-vous ensuite sur : **`http://127.0.0.1:8000/`**
 
 ---
 
+## 📧 Emails : vérification d'adresse et mot de passe oublié (Gmail SMTP)
+
+1. Activez la validation en deux étapes du compte Google, puis créez un mot de passe d'application : https://myaccount.google.com/apppasswords
+2. Copiez `.env.example` vers `.env` et renseignez `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` (mot de passe d'application) et `DEFAULT_FROM_EMAIL`. `.env` ne doit jamais être commité.
+3. Redémarrez le serveur, puis testez :
+
+```bash
+python manage.py tester_email            # connexion et authentification seulement
+python manage.py tester_email --envoyer  # envoie un vrai email à l'adresse configurée
+```
+
+Sans envoi réel : `EMAIL_MODE=console` affiche les emails dans le terminal ; sans identifiants, ils vont dans `sent_emails/`.
+
+Un nouveau compte doit confirmer son adresse (lien de 24 h) avant de publier. Les comptes existants et les administrateurs ne sont pas bloqués. Le lien de réinitialisation du mot de passe dure 1 h.
+
+---
+
 ## 🔑 Comptes de Démonstration Pré-configurés
 
 | Identifiant | Mot de passe | Rôle | Privilèges & Accès |
 |---|---|---|---|
-| `admin` | `admin123` | **Administrateur** | Accès Back-Office complet (`/dashboard/admin/`), Django Admin (`/admin/`), tous les CRUDs |
+| `admin` | `AdminTunisSpot2026!` (base fournie / `python manage.py init_admin`) ou `admin123` (après `seed_tunisspot.py`) | **Administrateur** | Accès Back-Office complet (`/dashboard/admin/`), Django Admin (`/admin/`), tous les CRUDs |
 | `syrine` | `syrine123` | **Résident & Guide Local** | 320 points, Badges débloqués, créatrice d'itinéraires et listes de favoris |
 | `amine` | `amine123` | **Résident** | 280 points, Badge Roi du Café & Pépites |
 | `karim_proprio` | `karim123` | **Propriétaire d'Établissement** | Accès Espace Pro (`/dashboard/pro/`), gestion des menus et offres de son resto (*Le Golfe*) |
@@ -98,7 +139,8 @@ Rendez-vous ensuite sur : **`http://127.0.0.1:8000/`**
 ## 🧪 Tests Unitaires et Validation
 Pour exécuter l'ensemble de la suite de tests automatisés validant toutes les URLs et opérations CRUD :
 ```bash
-python test_all_views.py
-python test_crud_operations.py
+python manage.py test
 ```
-*(Résultat : 100% des tests validés)*
+Cette commande utilise une base temporaire et n'appelle ni Oracle, ni SMTP.
+
+> Les scripts `test_all_views.py`, `test_crud_operations.py` et `test_new_features.py` lancés directement s'exécutent, eux, sur la base `db.sqlite3` réelle.

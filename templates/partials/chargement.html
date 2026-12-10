@@ -1,0 +1,7 @@
+<script>
+document.querySelectorAll('form[data-chargement]').forEach(form => form.addEventListener('submit', () => {
+    const bouton = form.querySelector('button[type="submit"]');
+    bouton.disabled = true;
+    bouton.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-2"></i>' + form.dataset.chargement;
+}));
+</script>

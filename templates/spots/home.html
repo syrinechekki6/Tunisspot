@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load l10n %}
 
 {% block title %}TunisSpot - Découvre les meilleurs spots à essayer à Tunis{% endblock %}
 
@@ -91,6 +92,14 @@
                 <i class="fa-solid fa-location-crosshairs text-teal-400"></i>
                 <span>Autour de moi</span>
             </a>
+            <button type="button" onclick="openSpotsQrModal()" class="inline-flex items-center space-x-2 px-5 py-3 rounded-full bg-white/10 hover:bg-white/20 text-white backdrop-blur-md border border-white/20 transition cursor-pointer">
+                <i class="fa-solid fa-qrcode text-teal-300"></i>
+                <span>QR Code Spots</span>
+            </button>
+            <button type="button" onclick="document.getElementById('exportSpotsModal').classList.remove('hidden')" class="inline-flex items-center space-x-2 px-5 py-3 rounded-full bg-white/10 hover:bg-white/20 text-white backdrop-blur-md border border-white/20 transition cursor-pointer">
+                <i class="fa-solid fa-file-export text-amber-300"></i>
+                <span>Export Spot</span>
+            </button>
         </div>
     </div>
 </section>
@@ -110,6 +119,22 @@
         {% endfor %}
     </div>
 </section>
+
+{% if recommandations %}
+<!-- RECOMMANDATIONS PERSONNALISÉES (A2) -->
+<section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-16">
+    <div class="flex flex-col sm:flex-row sm:items-end justify-between mb-8 pb-4 border-b border-slate-200">
+        <div>
+            <h2 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">Recommandés pour vous</h2>
+            <p class="text-sm text-slate-500 mt-1">D'après {{ recommandations.sources|join:" et " }}.</p>
+        </div>
+        <a href="{% url 'users:recommandations' %}" class="mt-4 sm:mt-0 text-sm font-bold text-teal-600 hover:text-teal-700">Affiner mes goûts <i class="fa-solid fa-arrow-right ml-1.5 text-xs"></i></a>
+    </div>
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        {% for lieu in recommandations.lieux %}{% include 'partials/carte_recommandation.html' %}{% endfor %}
+    </div>
+</section>
+{% endif %}
 
 <!-- SECTION 1: PÉPITES LOCALES (Label Pépite Locale - Unique Feature RF11) -->
 <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
@@ -415,17 +440,17 @@
     // Initialize Leaflet preview map
     document.addEventListener('DOMContentLoaded', function() {
         const map = L.map('homeMap').setView([36.85, 10.28], 11);
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
             attribution: '&copy; OpenStreetMap contributors'
         }).addTo(map);
 
         const spotsData = [
             {% for s in top_spots %}
             {
-                nom: "{{ s.nom|escapejs }}",
-                lat: {{ s.latitude }},
-                lng: {{ s.longitude }},
-                quartier: "{{ s.quartier.nom|escapejs }}",
+                nom: "{{ s.nom|force_escape|escapejs }}",
+                lat: {{ s.latitude|unlocalize }},
+                lng: {{ s.longitude|unlocalize }},
+                quartier: "{{ s.quartier.nom|force_escape|escapejs }}",
                 url: "{% url 'spots:spot_detail' s.slug %}",
                 note: "{{ s.note_moyenne }}"
             },
@@ -444,4 +469,6 @@
         });
     });
 </script>
+{% include 'spots/_export_modal.html' %}
+{% include 'spots/_qr_modal.html' %}
 {% endblock %}

@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load l10n %}
 
 {% block title %}Tous les Spots à Tunis - TunisSpot{% endblock %}
 
@@ -32,6 +33,16 @@
                         <span>Carte</span>
                     </button>
                 </div>
+
+                <button type="button" onclick="openSpotsQrModal()" class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl shadow transition flex items-center space-x-1.5 cursor-pointer">
+                    <i class="fa-solid fa-qrcode text-teal-400"></i>
+                    <span>QR Code Spots</span>
+                </button>
+
+                <button type="button" onclick="document.getElementById('exportSpotsModal').classList.remove('hidden')" class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl shadow transition flex items-center space-x-1.5 cursor-pointer">
+                    <i class="fa-solid fa-file-export text-amber-400"></i>
+                    <span>Export Spot</span>
+                </button>
 
                 <a href="{% url 'spots:spot_create' %}" class="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold rounded-xl shadow transition flex items-center space-x-1.5">
                     <i class="fa-solid fa-plus"></i>
@@ -120,16 +131,40 @@
                     <select name="tri" class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-teal-500 cursor-pointer">
                         <option value="note" {% if selected_tri == 'note' %}selected{% endif %}>Meilleures notes d'abord</option>
                         <option value="populaire" {% if selected_tri == 'populaire' %}selected{% endif %}>Nombre d'avis</option>
+                        <option value="completude" {% if selected_tri == 'completude' %}selected{% endif %}>Fiches les plus complètes</option>
+                        <option value="proximite" {% if selected_tri == 'proximite' %}selected{% endif %}>Proximité GPS</option>
                         <option value="prix_asc" {% if selected_tri == 'prix_asc' %}selected{% endif %}>Prix le moins cher</option>
                         <option value="prix_desc" {% if selected_tri == 'prix_desc' %}selected{% endif %}>Prix le plus élevé</option>
                         <option value="recent" {% if selected_tri == 'recent' %}selected{% endif %}>Récemment ajoutés</option>
                     </select>
                 </div>
 
+                <!-- Affluence & Position GPS optionnelle -->
+                <div class="grid grid-cols-1 gap-2">
+                    <label class="block text-xs font-bold text-slate-700">Affluence</label>
+                    <select name="foule" class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl cursor-pointer">
+                        <option value="">Toute affluence</option>
+                        <option value="Faible" {% if selected_foule == 'Faible' %}selected{% endif %}>Calme (Faible)</option>
+                        <option value="Moyen" {% if selected_foule == 'Moyen' %}selected{% endif %}>Modérée (Moyen)</option>
+                        <option value="Élevé" {% if selected_foule == 'Élevé' %}selected{% endif %}>Très fréquenté (Élevé)</option>
+                    </select>
+                    <input type="hidden" name="lat" id="userLatInput" value="{{ user_lat }}">
+                    <input type="hidden" name="lng" id="userLngInput" value="{{ user_lng }}">
+                    <button type="button" onclick="useMyGeo()" class="w-full py-1.5 px-3 bg-sky-50 hover:bg-sky-100 text-sky-700 text-[11px] font-bold rounded-xl transition flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-location-crosshairs"></i>
+                        <span>Me localiser (tri distance)</span>
+                    </button>
+                </div>
+
                 <!-- Filtres spéciaux & Équipements -->
                 <div class="space-y-2 pt-2 border-t border-slate-100">
                     <label class="block text-xs font-bold text-slate-700 mb-1">Ambiance & Équipements</label>
                     
+                    <label class="flex items-center space-x-2 text-xs font-semibold text-emerald-700 cursor-pointer bg-emerald-50 p-2 rounded-xl">
+                        <input type="checkbox" name="ouvert" value="1" {% if selected_ouvert %}checked{% endif %} class="rounded text-emerald-600">
+                        <span><i class="fa-regular fa-clock text-emerald-600 mr-1"></i> Ouvert maintenant</span>
+                    </label>
+
                     <label class="flex items-center space-x-2 text-xs font-semibold text-amber-700 cursor-pointer bg-amber-50 p-2 rounded-xl">
                         <input type="checkbox" name="pepite" value="1" {% if selected_pepite %}checked{% endif %} class="rounded text-amber-500">
                         <span><i class="fa-solid fa-gem text-amber-500 mr-1"></i> Pépite Locale Uniquement</span>
@@ -174,6 +209,26 @@
 
         <!-- MAIN RESULTS CONTENT -->
         <main class="lg:col-span-3">
+
+            <!-- STATISTIQUES DU CATALOGUE (MÉTIER STATISTIQUES LIEUX) -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
+                <div class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-2xs">
+                    <span class="text-[10px] font-bold uppercase text-slate-400">Spots trouvés</span>
+                    <p class="text-xl font-black text-slate-900">{{ catalogue_stats.total }}</p>
+                </div>
+                <div class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-2xs">
+                    <span class="text-[10px] font-bold uppercase text-slate-400">Pépites Locales</span>
+                    <p class="text-xl font-black text-amber-600">{{ catalogue_stats.pepites }}</p>
+                </div>
+                <div class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-2xs">
+                    <span class="text-[10px] font-bold uppercase text-slate-400">Note moyenne</span>
+                    <p class="text-xl font-black text-teal-600">{{ catalogue_stats.note_moyenne_globale }} / 5</p>
+                </div>
+                <div class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-2xs">
+                    <span class="text-[10px] font-bold uppercase text-slate-400">Fiches gérées</span>
+                    <p class="text-xl font-black text-indigo-600">{{ catalogue_stats.taux_revendication }}%</p>
+                </div>
+            </div>
             
             <!-- ONGLET D'EXPLORATION PAR TYPE (Lieux, Événements, Offres) -->
             <div class="flex items-center space-x-2 border-b border-slate-200 pb-3 mb-6 overflow-x-auto">
@@ -251,6 +306,18 @@
                             <p class="text-xs text-slate-500 line-clamp-2 mt-2 leading-relaxed">
                                 {{ lieu.description }}
                             </p>
+                            <div class="mt-2.5 flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
+                                {% with ouv=lieu.statut_ouverture %}
+                                <span class="px-2 py-0.5 rounded-full {% if ouv.code == 'CLOSED' %}bg-rose-50 text-rose-700{% elif ouv.code == 'CLOSING_SOON' %}bg-amber-50 text-amber-800{% else %}bg-emerald-50 text-emerald-700{% endif %}">
+                                    {{ ouv.label }}
+                                </span>
+                                {% endwith %}
+                                {% if lieu.distance_km is not None %}
+                                <span class="px-2 py-0.5 rounded-full bg-sky-50 text-sky-700">
+                                    <i class="fa-solid fa-route mr-0.5"></i> {{ lieu.distance_km }} km
+                                </span>
+                                {% endif %}
+                            </div>
                         </div>
                     </div>
 
@@ -284,9 +351,9 @@
                             </span>
                             <div class="flex items-center space-x-1.5">
                                 {% if lieu.statut == 'EN_ATTENTE' %}
-                                <a href="{% url 'dashboard:admin_valider_lieu' lieu.id 'accepter' %}" class="px-2 py-1 bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold rounded-lg shadow-xs transition flex items-center gap-1" title="Valider et publier">
+                                <form method="POST" action="{% url 'dashboard:admin_valider_lieu' lieu.id 'accepter' %}" class="inline-flex">{% csrf_token %}<button type="submit" class="px-2 py-1 bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold rounded-lg shadow-xs transition flex items-center gap-1" title="Valider et publier">
                                     <i class="fa-solid fa-check text-[10px]"></i> Valider
-                                </a>
+                                </button></form>
                                 {% endif %}
                                 <a href="{% url 'spots:spot_edit' lieu.id %}" class="px-2 py-1 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-bold rounded-lg transition flex items-center gap-1" title="Modifier ce lieu">
                                     <i class="fa-solid fa-pen text-[10px]"></i> Modifier
@@ -432,17 +499,17 @@
 
     function initCatalogMap() {
         catalogMap = L.map('catalogMap').setView([36.85, 10.28], 11);
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
             attribution: '&copy; OpenStreetMap'
         }).addTo(catalogMap);
 
         const mapSpots = [
             {% for s in spots %}
             {
-                nom: "{{ s.nom|escapejs }}",
-                lat: {{ s.latitude }},
-                lng: {{ s.longitude }},
-                quartier: "{{ s.quartier.nom|escapejs }}",
+                nom: "{{ s.nom|force_escape|escapejs }}",
+                lat: {{ s.latitude|unlocalize }},
+                lng: {{ s.longitude|unlocalize }},
+                quartier: "{{ s.quartier.nom|force_escape|escapejs }}",
                 note: "{{ s.note_moyenne }}",
                 url: "{% url 'spots:spot_detail' s.slug %}"
             },
@@ -497,5 +564,38 @@
     } else if (urlParams.get('type') === 'offres') {
         switchExploreTab('offres');
     }
+
+    function useMyGeo() {
+        const form = document.getElementById('filterForm');
+        const latInput = document.getElementById('userLatInput');
+        const lngInput = document.getElementById('userLngInput');
+        const triSelect = form?.querySelector('select[name="tri"]');
+        if (!navigator.geolocation) {
+            if (latInput && lngInput) {
+                latInput.value = '36.8065';
+                lngInput.value = '10.1815';
+                if (triSelect) triSelect.value = 'proximite';
+                form.submit();
+            }
+            return;
+        }
+        navigator.geolocation.getCurrentPosition(
+            (pos) => {
+                latInput.value = pos.coords.latitude.toFixed(6);
+                lngInput.value = pos.coords.longitude.toFixed(6);
+                if (triSelect) triSelect.value = 'proximite';
+                form.submit();
+            },
+            () => {
+                latInput.value = '36.8065';
+                lngInput.value = '10.1815';
+                if (triSelect) triSelect.value = 'proximite';
+                form.submit();
+            }
+        );
+    }
 </script>
+
+{% include 'spots/_export_modal.html' %}
+{% include 'spots/_qr_modal.html' %}
 {% endblock %}

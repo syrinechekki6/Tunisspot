@@ -1,0 +1,120 @@
+{% extends 'base.html' %}
+{% load l10n %}
+
+{% block title %}Simulation du réseau - TunisSpot{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+    {% include 'transports/_menu.html' %}
+    <div>
+        <h1 class="text-2xl font-black text-slate-900">Simulation d'un scénario</h1>
+        <p class="text-xs text-slate-500">Testez une modification du réseau avant de l'appliquer. Le scénario est calculé sur une copie temporaire : rien n'est enregistré.</p>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <form method="GET" class="lg:col-span-5 bg-white p-6 rounded-3xl shadow-sm border border-slate-200 space-y-5" novalidate>
+            {% if form.non_field_errors %}<p class="text-xs text-rose-600 font-semibold">{{ form.non_field_errors.0 }}</p>{% endif %}
+            {% for titre, champs in groupes %}
+            <fieldset class="space-y-3">
+                <legend class="text-xs font-black text-slate-900 uppercase mb-1">{{ titre }}</legend>
+                <div class="grid grid-cols-2 gap-3">
+                    {% for champ in champs %}
+                    <div class="{% if champ.name == 'ligne_frequence' or champ.name == 'station_fermee' or champ.name == 'nouvelle_ligne' or champ.name == 'nouvelle_nom' %}col-span-2{% endif %}">
+                        <label for="{{ champ.id_for_label }}" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">{{ champ.label }}</label>
+                        {{ champ }}
+                        {% for erreur in champ.errors %}<p class="text-[11px] text-rose-600 font-semibold mt-1">{{ erreur }}</p>{% endfor %}
+                    </div>
+                    {% endfor %}
+                </div>
+            </fieldset>
+            {% endfor %}
+            <p class="text-[11px] text-slate-400">Cliquez sur la carte pour placer la nouvelle station.</p>
+            <button type="submit" class="w-full py-3 bg-teal-600 hover:bg-teal-700 text-white font-bold text-sm rounded-xl">Simuler</button>
+        </form>
+
+        <div class="lg:col-span-7 space-y-6">
+            <div class="bg-white rounded-3xl p-3 shadow-sm border border-slate-200">
+                <div id="carte" class="w-full rounded-2xl" style="height: 380px; z-index: 1;"></div>
+            </div>
+
+            {% if resultat %}
+            <section class="bg-white rounded-3xl p-6 shadow-sm border border-slate-200">
+                <h2 class="font-black text-slate-900 mb-1">Résultat</h2>
+                <p class="text-xs text-slate-500 mb-4">Temps de trajet mesurés sur les {{ resultat.nombre_trajets }} trajet(s) les plus recherchés par les usagers, pondérés par leur nombre de recherches, au moment simulé{% if resultat.pointe %} (heure de pointe){% endif %}.</p>
+                <table class="w-full text-xs text-left">
+                    <thead><tr class="text-[10px] uppercase text-slate-400 border-b border-slate-200"><th class="py-2">Indicateur</th><th class="py-2 text-right">Actuel</th><th class="py-2 text-right">Scénario</th><th class="py-2 text-right">Écart</th></tr></thead>
+                    <tbody>
+                        {% for i in resultat.indicateurs %}
+                        <tr class="border-b border-slate-100">
+                            <td class="py-2 font-bold">{{ i.libelle }}</td>
+                            <td class="py-2 text-right">{% if i.avant is None %}-{% else %}{{ i.avant }} {{ i.unite }}{% endif %}</td>
+                            <td class="py-2 text-right">{% if i.apres is None %}-{% else %}{{ i.apres }} {{ i.unite }}{% endif %}</td>
+                            <td class="py-2 text-right font-black {% if i.tendance == 'mieux' %}text-emerald-700{% elif i.tendance == 'moins bien' %}text-rose-700{% else %}text-slate-400{% endif %}">{% if i.ecart %}{% if i.ecart > 0 %}+{% endif %}{{ i.ecart }}{% else %}={% endif %}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+
+                {% if resultat.lignes %}
+                <h3 class="font-black text-slate-900 mt-6 mb-2 text-sm">Lignes modifiées</h3>
+                <table class="w-full text-xs text-left">
+                    <thead><tr class="text-[10px] uppercase text-slate-400 border-b border-slate-200"><th class="py-2">Ligne</th><th class="py-2 text-right">Parcours</th><th class="py-2 text-right">Rames en pointe</th><th class="py-2 text-right">Départs par jour</th></tr></thead>
+                    {% for l in resultat.lignes %}
+                    <tr class="border-b border-slate-100">
+                        <td class="py-2 font-bold">{{ l.code }}</td>
+                        <td class="py-2 text-right">{% if l.avant %}{{ l.avant.0 }}{% else %}-{% endif %} &rarr; {% if l.apres %}{{ l.apres.0 }}{% else %}-{% endif %} min</td>
+                        <td class="py-2 text-right">{% if l.avant %}{{ l.avant.1 }}{% else %}-{% endif %} &rarr; {% if l.apres %}{{ l.apres.1 }}{% else %}-{% endif %}</td>
+                        <td class="py-2 text-right">{% if l.avant %}{{ l.avant.2 }}{% else %}-{% endif %} &rarr; {% if l.apres %}{{ l.apres.2 }}{% else %}-{% endif %}</td>
+                    </tr>
+                    {% endfor %}
+                </table>
+                {% endif %}
+
+                <h3 class="font-black text-slate-900 mt-6 mb-2 text-sm">Trajets dont la durée change</h3>
+                <ul class="text-xs divide-y divide-slate-100">
+                    {% for v in resultat.variations %}
+                    <li class="py-2 flex justify-between gap-3">
+                        <span>{{ v.trajet.origine.nom }} vers {{ v.trajet.destination.nom }} <span class="text-slate-400">({{ v.trajet.recherches }} recherche(s))</span></span>
+                        <span class="whitespace-nowrap font-bold {% if v.ecart < 0 %}text-emerald-700{% else %}text-rose-700{% endif %}">{{ v.avant }} &rarr; {{ v.apres }} min</span>
+                    </li>
+                    {% empty %}
+                    <li class="py-2 text-slate-400">{% if resultat.nombre_trajets %}Aucun trajet recherché n'est affecté.{% else %}Aucune recherche enregistrée : l'impact sur les trajets ne peut pas être mesuré.{% endif %}</li>
+                    {% endfor %}
+                </ul>
+            </section>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{{ stations_carte|json_script:"stations-carte" }}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const echapper = t => String(t).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c]);
+    const carte = L.map('carte').setView([36.82, 10.22], 12);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '&copy; OpenStreetMap'}).addTo(carte);
+    const stations = JSON.parse(document.getElementById('stations-carte').textContent);
+    stations.forEach(function (s) {
+        L.circleMarker([s.lat, s.lng], {radius: 5, color: s.couleur, fillColor: '#fff', fillOpacity: 1, weight: 3})
+            .bindTooltip(echapper(s.nom)).addTo(carte);
+    });
+    if (stations.length > 1) carte.fitBounds(stations.map(s => [s.lat, s.lng]), {padding: [20, 20]});
+
+    const lat = document.getElementById('{{ form.nouvelle_latitude.id_for_label }}');
+    const lng = document.getElementById('{{ form.nouvelle_longitude.id_for_label }}');
+    let repere = null;
+    function placer(position) {
+        if (repere) repere.setLatLng(position);
+        else repere = L.marker(position).bindTooltip('Nouvelle station').addTo(carte);
+    }
+    if (lat.value && lng.value) placer([Number(lat.value), Number(lng.value)]);
+    carte.on('click', function (e) {
+        lat.value = e.latlng.lat.toFixed(6);
+        lng.value = e.latlng.lng.toFixed(6);
+        placer(e.latlng);
+    });
+});
+</script>
+{% endblock %}

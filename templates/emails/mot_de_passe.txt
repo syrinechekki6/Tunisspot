@@ -1,0 +1,9 @@
+{% autoescape off %}Bonjour {{ user.nom|default:user.username }},
+
+Vous avez demandé un nouveau mot de passe pour le compte {{ user.username }}. Ce lien est valable {{ minutes }} minutes et ne sert qu'une fois.
+
+{{ lien }}
+
+Vous n'êtes pas à l'origine de cette demande ? Ignorez cet email : votre mot de passe reste inchangé.
+
+L'équipe TunisSpot{% endautoescape %}

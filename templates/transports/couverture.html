@@ -1,0 +1,95 @@
+{% extends 'base.html' %}
+{% load l10n %}
+
+{% block title %}Couverture du réseau - TunisSpot{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+    {% include 'transports/_menu.html' %}
+
+    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+            <h1 class="text-2xl font-black text-slate-900">Couverture du réseau</h1>
+            <p class="text-xs text-slate-500">{{ bilan.desservis }} lieu(x) sur {{ bilan.total }} à moins de {{ rayon|unlocalize }} m d'une station, soit {{ bilan.taux }} %.</p>
+        </div>
+        <form method="GET" class="flex items-center gap-2 text-xs">
+            <label for="rayon" class="font-bold text-slate-500">Rayon (m)</label>
+            <input id="rayon" type="number" name="rayon" min="100" max="5000" step="50" value="{{ rayon|unlocalize }}" class="w-28 px-3 py-2 bg-white border border-slate-200 rounded-xl">
+            <button class="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white font-bold rounded-xl">Recalculer</button>
+        </form>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <section class="bg-white rounded-3xl p-6 shadow-sm border border-slate-200">
+            <h2 class="font-black text-slate-900 mb-3">Taux par quartier</h2>
+            <table class="w-full text-xs text-left">
+                {% for q in bilan.quartiers %}
+                <tr class="border-b border-slate-100">
+                    <td class="py-2 font-bold">{{ q.quartier }}</td>
+                    <td class="py-2 text-slate-500">{{ q.desservis }} / {{ q.total }}</td>
+                    <td class="py-2 w-1/3"><div class="h-2 bg-slate-100 rounded"><div class="h-2 bg-teal-500 rounded" style="width: {{ q.taux|unlocalize }}%"></div></div></td>
+                    <td class="py-2 text-right">{{ q.taux }} %</td>
+                </tr>
+                {% empty %}
+                <tr><td class="py-2 text-slate-400">Aucun lieu actif.</td></tr>
+                {% endfor %}
+            </table>
+        </section>
+
+        <section class="bg-white rounded-3xl p-6 shadow-sm border border-slate-200">
+            <h2 class="font-black text-slate-900 mb-1">Nouvelles stations proposées</h2>
+            <p class="text-xs text-slate-400 mb-3">Emplacements couvrant le plus de lieux non desservis, pondérés par les recherches des usagers.</p>
+            <ol class="space-y-3 text-xs">
+                {% for p in propositions %}
+                <li class="p-3 rounded-2xl border border-slate-200">
+                    <p class="font-bold text-slate-900">Près de {{ p.lieu.nom }} ({{ p.latitude|floatformat:5 }} ; {{ p.longitude|floatformat:5 }})</p>
+                    <p class="text-slate-500">{{ p.couverts|length }} lieu(x) couvert(s), {{ p.recherches }} recherche(s) concernée(s)</p>
+                </li>
+                {% empty %}
+                <li class="text-slate-400">Tous les lieux actifs sont desservis avec ce rayon.</li>
+                {% endfor %}
+            </ol>
+        </section>
+
+        <section class="bg-white rounded-3xl p-6 shadow-sm border border-slate-200">
+            <h2 class="font-black text-slate-900 mb-3">Lieux non desservis</h2>
+            <ul class="text-xs divide-y divide-slate-100 max-h-80 overflow-y-auto">
+                {% for n in bilan.non_desservis %}
+                <li class="py-2 flex justify-between gap-3"><span class="font-bold">{{ n.lieu.nom }}</span><span class="text-slate-500 text-right">{% if n.station %}{{ n.station.nom }} à {{ n.metres|unlocalize }} m{% else %}aucune station{% endif %}</span></li>
+                {% empty %}
+                <li class="py-2 text-slate-400">Aucun.</li>
+                {% endfor %}
+            </ul>
+        </section>
+
+        <section class="bg-white rounded-3xl p-6 shadow-sm border border-slate-200">
+            <h2 class="font-black text-slate-900 mb-3">Dessertes non enregistrées</h2>
+            {% if manquantes %}
+            <ul class="text-xs divide-y divide-slate-100 max-h-56 overflow-y-auto mb-4">
+                {% for lieu, station, metres in manquantes %}
+                <li class="py-2 flex justify-between gap-3"><span>{{ lieu.nom }}</span><span class="text-slate-500 text-right">{{ station.nom }}, {{ metres|unlocalize }} m</span></li>
+                {% endfor %}
+            </ul>
+            <form method="POST" action="{% url 'transports:generer_dessertes' %}">
+                {% csrf_token %}
+                <input type="hidden" name="rayon" value="{{ rayon|unlocalize }}">
+                <button class="px-4 py-2 bg-slate-900 hover:bg-teal-700 text-white text-xs font-bold rounded-xl">Enregistrer ces {{ manquantes|length }} desserte(s)</button>
+            </form>
+            {% else %}
+            <p class="text-xs text-slate-400">Toutes les dessertes dans ce rayon sont enregistrées.</p>
+            {% endif %}
+        </section>
+    </div>
+
+    <section class="bg-white rounded-3xl p-6 shadow-sm border border-slate-200">
+        <h2 class="font-black text-slate-900 mb-3">Contrôle de cohérence</h2>
+        <ul class="text-xs space-y-1">
+            {% for a in anomalies %}
+            <li class="text-amber-700"><i class="fa-solid fa-triangle-exclamation mr-1"></i>{{ a }}</li>
+            {% empty %}
+            <li class="text-slate-400">Aucune anomalie détectée.</li>
+            {% endfor %}
+        </ul>
+    </section>
+</div>
+{% endblock %}

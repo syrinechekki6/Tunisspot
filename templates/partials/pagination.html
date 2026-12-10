@@ -1,0 +1,15 @@
+{% if page_obj.paginator.num_pages > 1 %}
+<nav aria-label="Pagination" class="flex items-center justify-center gap-1.5 text-xs font-bold p-4">
+    {% if page_obj.has_previous %}
+    <a href="{% querystring page=page_obj.previous_page_number %}" aria-label="Page précédente" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600"><i class="fa-solid fa-chevron-left"></i></a>
+    {% endif %}
+    {% for numero in page_obj.paginator.get_elided_page_range %}
+        {% if numero == page_obj.number %}<span aria-current="page" class="px-3 py-1.5 rounded-lg bg-indigo-600 text-white">{{ numero }}</span>
+        {% elif numero == page_obj.paginator.ELLIPSIS %}<span class="px-1 text-slate-400">…</span>
+        {% else %}<a href="{% querystring page=numero %}" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600">{{ numero }}</a>{% endif %}
+    {% endfor %}
+    {% if page_obj.has_next %}
+    <a href="{% querystring page=page_obj.next_page_number %}" aria-label="Page suivante" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600"><i class="fa-solid fa-chevron-right"></i></a>
+    {% endif %}
+</nav>
+{% endif %}

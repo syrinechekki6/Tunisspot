@@ -15,6 +15,79 @@
 
         <form method="POST" class="space-y-5">
             {% csrf_token %}
+            {% if next_url %}
+            <input type="hidden" name="next" value="{{ next_url }}">
+            {% endif %}
+
+            {% if form.hostile_words_detected %}
+            <div id="hostileWordWarningCard" class="p-6 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-4">
+                <div class="flex items-start space-x-3.5">
+                    <div class="w-10 h-10 rounded-xl bg-amber-50 border border-amber-100 text-amber-500 flex items-center justify-center flex-shrink-0">
+                        <i class="fa-solid fa-triangle-exclamation text-base"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-bold text-slate-900">Oups ! Un petit ajustement est nécessaire</h3>
+                        <p class="text-xs text-slate-500 mt-0.5">Votre avis n'a pas encore été publié</p>
+                    </div>
+                </div>
+
+                <p class="text-xs sm:text-sm text-slate-700 leading-relaxed">
+                    Votre commentaire contient {% if form.hostile_words_detected|length > 1 %}des mots qui ne respectent{% else %}un mot qui ne respecte{% endif %} pas la charte de bonne conduite de TunisSpot.
+                </p>
+
+                <div>
+                    <span class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5">
+                        {% if form.hostile_words_detected|length > 1 %}MOTS À MODIFIER{% else %}MOT À MODIFIER{% endif %}
+                    </span>
+                    <div class="flex flex-wrap items-center gap-2">
+                        {% for mot in form.hostile_words_detected %}
+                        <span class="inline-flex items-center px-3 py-1 rounded-full bg-rose-100 text-rose-700 text-xs font-bold">{{ mot }}</span>
+                        {% endfor %}
+                        <span class="text-xs text-slate-500">
+                            {% if form.hostile_words_detected|length > 1 %}Mots interdits détectés{% else %}Mot interdit détecté{% endif %}
+                        </span>
+                    </div>
+                </div>
+
+                <div class="space-y-1">
+                    <div class="flex items-center space-x-1.5 text-xs sm:text-sm font-bold text-slate-900">
+                        <i class="fa-regular fa-lightbulb text-amber-500"></i>
+                        <span>Pas de panique !</span>
+                    </div>
+                    <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                        Modifiez simplement {% if form.hostile_words_detected|length > 1 %}ces mots{% else %}ce mot{% endif %} et soumettez à nouveau votre avis. Nous avons hâte de lire votre retour !
+                    </p>
+                </div>
+
+                <button type="button"
+                        onclick="const ta = document.getElementById('id_commentaire'); if (ta) { ta.focus(); ta.scrollIntoView({ behavior: 'smooth', block: 'center' }); }"
+                        class="w-full py-3 rounded-full bg-slate-950 hover:bg-slate-800 text-white text-xs sm:text-sm font-bold flex items-center justify-center space-x-2 transition shadow-sm">
+                    <i class="fa-solid fa-pen text-xs"></i>
+                    <span>Modifier mon avis</span>
+                </button>
+
+                <p class="text-center text-[11px] text-slate-500 pt-1">
+                    TunisSpot – Ensemble, partageons des avis respectueux ❤️
+                </p>
+            </div>
+            {% elif form.errors %}
+            <div class="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">
+                <div class="font-bold flex items-center space-x-2 text-rose-800 mb-1">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                    <span>Publication bloquée : veuillez corriger votre avis avant de réessayer.</span>
+                </div>
+                <ul class="list-disc list-inside space-y-1 pl-1 text-[11px]">
+                    {% for field in form %}
+                        {% for error in field.errors %}
+                            <li>{{ error }}</li>
+                        {% endfor %}
+                    {% endfor %}
+                    {% for error in form.non_field_errors %}
+                        <li>{{ error }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+            {% endif %}
 
             <div>
                 <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Note Globale *</label>
@@ -47,6 +120,16 @@
             <div>
                 <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Votre commentaire d'expérience *</label>
                 {{ form.commentaire }}
+                {% if form.commentaire.errors and not form.hostile_words_detected %}
+                <div class="mt-2 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold flex items-start space-x-2">
+                    <i class="fa-solid fa-ban mt-0.5 text-rose-500"></i>
+                    <div>
+                        {% for error in form.commentaire.errors %}
+                        <p>{{ error }}</p>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endif %}
             </div>
 
             <div class="flex items-center justify-between pt-4 border-t border-slate-100 text-xs">
@@ -58,7 +141,7 @@
                     {% endif %}
                 </span>
                 <div class="flex space-x-3">
-                    <a href="{% url 'spots:spot_detail' lieu.slug %}" class="px-5 py-2.5 rounded-xl border border-slate-200 font-bold text-slate-600">Annuler</a>
+                    <a href="{{ next_url|default:'' }}{% if not next_url %}{% url 'spots:spot_detail' lieu.slug %}{% endif %}" class="px-5 py-2.5 rounded-xl border border-slate-200 font-bold text-slate-600">Annuler</a>
                     <button type="submit" class="px-6 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold shadow">
                         {% if is_edit %}Enregistrer les modifications{% else %}Publier mon avis{% endif %}
                     </button>

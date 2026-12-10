@@ -1,0 +1,204 @@
+{% extends 'base.html' %}
+
+{% block title %}Vos Billets Officiels - {{ event.titre }} | TunisSpot{% endblock %}
+
+{% block extra_head %}
+<style>
+    .ticket-pattern {
+        background-image: radial-gradient(rgba(255, 255, 255, 0.12) 1px, transparent 1px);
+        background-size: 16px 16px;
+    }
+    .ticket-notch-left, .ticket-notch-right {
+        position: absolute;
+        width: 24px;
+        height: 24px;
+        background: #f8fafc;
+        border-radius: 9999px;
+        top: 50%;
+        transform: translateY(-50%);
+        z-index: 10;
+    }
+    .ticket-notch-left { left: -13px; }
+    .ticket-notch-right { right: -13px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto px-4 sm:px-6 py-10 space-y-8">
+
+    <!-- BANNIÈRE DE CONFIRMATION -->
+    <div class="bg-gradient-to-r from-emerald-600 via-teal-600 to-slate-900 rounded-3xl p-6 sm:p-8 text-white shadow-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+        <div class="space-y-1.5">
+            <div class="inline-flex items-center px-3 py-1 rounded-full bg-white/15 text-emerald-200 text-xs font-black uppercase tracking-wider">
+                <i class="fa-solid fa-circle-check mr-1.5"></i> Email Vérifié • Réservation {{ reservation.reference }}
+            </div>
+            <h1 class="text-2xl sm:text-3xl font-black">Félicitations {{ reservation.nom_complet }} !</h1>
+            <p class="text-xs sm:text-sm text-emerald-50/90">
+                Vos <strong>{{ billets_data|length }}</strong> billet(s) officiel(s) pour <strong>{{ event.titre }}</strong> ont été émis et envoyés à <strong>{{ reservation.email }}</strong>
+                {% if not email_is_real %}<span class="text-amber-300">(copie sauvegardée dans <code>sent_emails/</code>)</span>{% endif %}.
+            </p>
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+            <form method="POST" action="{% url 'events:reservation_resend_ticket_email' reservation.reference %}">
+                {% csrf_token %}
+                <button type="submit" class="px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs font-bold transition">
+                    <i class="fa-solid fa-envelope mr-1"></i> Renvoyer par Email
+                </button>
+            </form>
+            <a href="{% url 'events:event_details_pdf' event.id %}?download=1" class="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black shadow transition">
+                <i class="fa-solid fa-file-pdf mr-1"></i> Dossier PDF Événement
+            </a>
+        </div>
+    </div>
+
+    <!-- LISTE DES BILLETS PERSONNALISÉS (MÊME DESIGN UNIQUE POUR CET ÉVÉNEMENT, SEUL LE NOM CHANGE) -->
+    <div class="space-y-8">
+        {% for item in billets_data %}
+        {% with b=item.billet %}
+        <div class="relative rounded-[2rem] overflow-hidden shadow-2xl border-2
+            {% if event.theme_billet == 'CARTHAGE_NIGHT' %}border-teal-500 bg-white
+            {% elif event.theme_billet == 'MEDINA_TERRACOTTA' %}border-orange-600 bg-white
+            {% elif event.theme_billet == 'SUNSET_FESTIVAL' %}border-rose-500 bg-white
+            {% else %}border-amber-500 bg-white{% endif %}">
+
+            <!-- HEADER DU BILLET (IDENTIQUE POUR TOUS LES BILLETS DE CET ÉVÉNEMENT) -->
+            <div class="ticket-pattern px-6 sm:px-8 py-6 text-white relative
+                {% if event.theme_billet == 'CARTHAGE_NIGHT' %}bg-gradient-to-r from-sky-950 via-slate-900 to-teal-900 border-b-4 border-teal-400
+                {% elif event.theme_billet == 'MEDINA_TERRACOTTA' %}bg-gradient-to-r from-red-950 via-orange-950 to-amber-900 border-b-4 border-orange-500
+                {% elif event.theme_billet == 'SUNSET_FESTIVAL' %}bg-gradient-to-r from-violet-950 via-purple-900 to-rose-900 border-b-4 border-rose-400
+                {% else %}bg-gradient-to-r from-slate-950 via-slate-900 to-amber-950 border-b-4 border-amber-400{% endif %}">
+
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <span class="text-[11px] font-black uppercase tracking-[0.2em]
+                        {% if event.theme_billet == 'CARTHAGE_NIGHT' %}text-teal-300
+                        {% elif event.theme_billet == 'MEDINA_TERRACOTTA' %}text-orange-300
+                        {% elif event.theme_billet == 'SUNSET_FESTIVAL' %}text-rose-300
+                        {% else %}text-amber-300{% endif %}">
+                        <i class="fa-solid fa-crown mr-1.5"></i> TUNISSPOT • PASSEPORT OFFICIEL D'ACCÈS
+                    </span>
+                    <span class="px-3 py-1 rounded-full bg-white/15 backdrop-blur text-white text-[11px] font-black">
+                        {{ event.categorie }}
+                    </span>
+                </div>
+
+                <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+                    <div>
+                        <h2 class="text-2xl sm:text-3xl font-black tracking-tight">{{ event.titre }}</h2>
+                        <p class="text-xs sm:text-sm text-slate-200 mt-1">
+                            <i class="fa-solid fa-location-dot mr-1.5"></i> {{ event.lieu.nom }} — {{ event.lieu.adresse }}
+                        </p>
+                    </div>
+                    <div class="text-left md:text-right flex-shrink-0">
+                        <span class="block text-[10px] uppercase tracking-wider text-slate-300">Date & Horaire</span>
+                        <span class="text-base font-black">{{ event.date_debut|date:"d M Y • H:i" }}</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CORPS CENTRAL : INFOS + BANDEAU NOM DU DÉTENTEUR -->
+            <div class="px-6 sm:px-8 py-6 space-y-5">
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                    <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200">
+                        <span class="block text-[10px] font-bold uppercase text-slate-400">N° de Billet</span>
+                        <span class="font-mono font-black text-slate-900">{{ b.numero_billet }}</span>
+                    </div>
+                    <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200">
+                        <span class="block text-[10px] font-bold uppercase text-slate-400">Tarif</span>
+                        <span class="font-black text-emerald-700">{% if event.prix == 0 %}GRATUIT{% else %}{{ event.prix }} DT{% endif %}</span>
+                    </div>
+                    <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200">
+                        <span class="block text-[10px] font-bold uppercase text-slate-400">Vérification</span>
+                        <span class="font-black text-teal-700"><i class="fa-solid fa-check-double mr-1"></i> Email vérifié</span>
+                    </div>
+                    <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200">
+                        <span class="block text-[10px] font-bold uppercase text-slate-400">Sceau HMAC</span>
+                        <span class="font-mono font-black text-slate-700">{{ b.sceau_court }}</span>
+                    </div>
+                </div>
+
+                <!-- NOM PERSONNALISÉ POUR CE BILLET -->
+                <div class="p-4 sm:p-5 rounded-2xl border-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3
+                    {% if event.theme_billet == 'CARTHAGE_NIGHT' %}bg-teal-50/70 border-teal-300
+                    {% elif event.theme_billet == 'MEDINA_TERRACOTTA' %}bg-orange-50/70 border-orange-300
+                    {% elif event.theme_billet == 'SUNSET_FESTIVAL' %}bg-rose-50/70 border-rose-300
+                    {% else %}bg-amber-50/80 border-amber-300{% endif %}">
+                    <div>
+                        <span class="block text-[10px] font-black uppercase tracking-widest text-slate-500">
+                            Titulaire nominatif du billet (Billet {{ forloop.counter }}/{{ billets_data|length }})
+                        </span>
+                        <span class="text-xl sm:text-2xl font-black text-slate-950 tracking-tight uppercase">
+                            {{ b.nom_detenteur }}
+                        </span>
+                    </div>
+                    <span class="inline-flex items-center px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-black text-emerald-700 shadow-sm self-start sm:self-center">
+                        <i class="fa-solid fa-circle text-[7px] text-emerald-500 mr-2"></i>
+                        {% if b.statut == 'UTILISE' %}Déjà scanné{% else %}Pass Valide{% endif %}
+                    </span>
+                </div>
+            </div>
+
+            <!-- LIGNE DE DÉCOUPE PERFORÉE -->
+            <div class="relative border-t-2 border-dashed border-slate-300 mx-4">
+                <div class="ticket-notch-left border-r border-slate-300"></div>
+                <div class="ticket-notch-right border-l border-slate-300"></div>
+            </div>
+
+            <!-- ZONE BASSE : SIGNATURE DE L'ORGANISATEUR + QR CODE SCANNABLE + BOUTON PDF -->
+            <div class="px-6 sm:px-8 py-6 bg-slate-50/70 grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+
+                <!-- Signature manuscrite de l'organisateur -->
+                <div class="md:col-span-6 bg-white rounded-2xl p-4 border border-slate-200 relative overflow-hidden">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-[10px] font-black uppercase tracking-wider text-slate-400">
+                            Signature officielle de l'organisateur
+                        </span>
+                        <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[9px] font-black">
+                            CERTIFIÉ
+                        </span>
+                    </div>
+                    <div class="h-20 flex items-center">
+                        {% if event.est_signe %}
+                        <img src="{{ event.signature_organisateur }}" alt="Signature" class="max-h-16 object-contain">
+                        {% else %}
+                        <span class="text-xs italic text-slate-400">Non signée</span>
+                        {% endif %}
+                    </div>
+                    <div class="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px]">
+                        <span class="font-bold text-slate-800">{{ event.signature_nom|default:"Organisateur" }}</span>
+                        <span class="text-slate-400">{{ event.signature_date|date:"d/m/Y" }}</span>
+                    </div>
+                </div>
+
+                <!-- QR Code unique -->
+                <div class="md:col-span-3 flex flex-col items-center text-center">
+                    <div class="p-2 bg-white rounded-2xl border-2 border-slate-200 shadow-sm">
+                        <img src="data:image/png;base64,{{ item.qr_b64 }}" alt="QR Code Billet" class="w-28 h-28">
+                    </div>
+                    <span class="text-[10px] font-bold text-slate-500 mt-1.5">Scannez pour PDF & Entrée</span>
+                </div>
+
+                <!-- Actions Billet PDF -->
+                <div class="md:col-span-3 flex flex-col space-y-2.5">
+                    <a href="{% url 'events:ticket_pdf_download' b.token_qr %}?download=1"
+                       class="w-full py-3 px-4 rounded-xl bg-slate-900 hover:bg-teal-600 text-white text-xs font-black text-center shadow transition inline-flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-file-arrow-down"></i> Télécharger Billet PDF
+                    </a>
+                    <a href="{% url 'events:qr_landing' b.token_qr %}" target="_blank"
+                       class="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs font-bold text-center transition inline-flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-qrcode"></i> Tester le scan QR
+                    </a>
+                </div>
+            </div>
+        </div>
+        {% endwith %}
+        {% endfor %}
+    </div>
+
+    <div class="text-center pt-4">
+        <a href="{% url 'events:event_detail' event.id %}" class="text-xs font-bold text-slate-500 hover:text-slate-900 underline">
+            ← Retour à la page de l'événement
+        </a>
+    </div>
+</div>
+{% endblock %}

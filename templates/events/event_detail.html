@@ -1,0 +1,368 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ event.titre }} - Réservation & Détails | TunisSpot{% endblock %}
+
+{% block content %}
+<!-- HERO ÉVÉNEMENT -->
+<div class="relative bg-slate-950 text-white overflow-hidden">
+    <img src="{{ event.image }}" alt="{{ event.titre }}" class="absolute inset-0 w-full h-full object-cover opacity-25">
+    <div class="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/80 to-slate-900/60"></div>
+
+    <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+        <div class="flex flex-wrap items-center justify-between gap-4 mb-5">
+            <a href="{% url 'events:event_list' %}" class="inline-flex items-center text-xs font-bold text-slate-300 hover:text-white">
+                <i class="fa-solid fa-arrow-left mr-2"></i> Tous les événements
+            </a>
+            <div class="flex items-center space-x-2">
+                {% if has_unlocked_access %}
+                <a href="{% url 'events:event_details_pdf' event.id %}" target="_blank"
+                   class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 backdrop-blur border border-white/20 text-xs font-bold text-amber-300 transition inline-flex items-center gap-1.5">
+                    <i class="fa-solid fa-file-pdf"></i> Télécharger Fiche PDF Complète
+                </a>
+                {% endif %}
+                {% if can_manage %}
+                <a href="{% url 'events:event_scanner' event.id %}"
+                   class="px-3.5 py-2 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 text-xs font-black transition inline-flex items-center gap-1.5">
+                    <i class="fa-solid fa-qrcode"></i> Scanner les Billets ({{ event.places_reservees }})
+                </a>
+                <form method="POST" action="{% url 'events:event_send_reminders' event.id %}" class="inline">
+                    {% csrf_token %}
+                    <button type="submit"
+                            class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black transition inline-flex items-center gap-1.5">
+                        <i class="fa-solid fa-bell"></i> Rappel J-1
+                    </button>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 mb-3">
+            <span class="px-3 py-1 rounded-full bg-rose-500/25 border border-rose-400/40 text-rose-200 text-xs font-bold">
+                {{ event.categorie }}
+            </span>
+            {% if event.est_signe %}
+            <span class="px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-300 text-xs font-bold">
+                <i class="fa-solid fa-certificate mr-1"></i> Événement Officiel Signé & Certifié
+            </span>
+            {% endif %}
+            {% if event.presque_complet %}
+            <span class="px-3 py-1 rounded-full bg-amber-500/25 border border-amber-400/50 text-amber-200 text-xs font-black animate-pulse">
+                <i class="fa-solid fa-fire mr-1"></i> Dernières places ({{ event.places_restantes }}) !
+            </span>
+            {% endif %}
+            <span class="px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-xs font-bold">
+                <i class="fa-solid fa-users mr-1"></i> {{ event.places_restantes }} / {{ event.capacite_max }} places restantes
+            </span>
+            <span class="px-3 py-1 rounded-full bg-indigo-500/25 border border-indigo-400/40 text-indigo-200 text-xs font-bold">
+                <i class="fa-solid fa-chart-line mr-1"></i> Score attractivité : {{ engagement_score }}
+            </span>
+        </div>
+
+        <h1 class="text-3xl sm:text-5xl font-black tracking-tight max-w-4xl">{{ event.titre }}</h1>
+
+        <div class="mt-5 flex flex-wrap items-center gap-6 text-sm text-slate-300">
+            <span><i class="fa-regular fa-calendar text-amber-400 mr-2"></i> {{ event.date_debut|date:"l d F Y • H:i" }} → {{ event.date_fin|date:"H:i" }}</span>
+            <span><i class="fa-solid fa-location-dot text-teal-400 mr-2"></i> {{ event.lieu.nom }} ({{ event.lieu.adresse }})</span>
+            <span class="px-3 py-1 rounded-xl bg-white text-slate-950 font-black">
+                {% if event.prix == 0 %}Entrée Gratuite{% else %}{{ event.prix }} DT / billet{% endif %}
+            </span>
+            <a href="{% url 'itineraries:add_event_to_itinerary' event.id %}" class="px-4 py-1.5 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 font-bold text-xs shadow transition inline-flex items-center space-x-1.5">
+                <i class="fa-solid fa-route"></i>
+                <span>Planifier dans un itinéraire</span>
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- CONTENU PRINCIPAL : DÉTAILS + SIGNATURE + QR PUBLIC | FICHE DE RÉSERVATION -->
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+
+    <!-- COLONNE GAUCHE : DÉTAILS, SIGNATURE ORGANISATEUR, QR FICHE PDF & PROMOS -->
+    <div class="lg:col-span-7 space-y-6">
+
+        <!-- Description & Programme -->
+        <div class="bg-white rounded-3xl p-7 shadow-sm border border-slate-200 space-y-5">
+            <div>
+                <h2 class="text-lg font-black text-slate-900 mb-2">
+                    <i class="fa-solid fa-align-left text-rose-500 mr-2"></i> À propos de l'événement
+                </h2>
+                <p class="text-sm text-slate-600 leading-relaxed whitespace-pre-line">{{ event.description }}</p>
+            </div>
+
+            {% if event.programme_details %}
+            <div class="pt-4 border-t border-slate-100">
+                <h3 class="text-sm font-black text-slate-900 uppercase tracking-wider mb-2">
+                    <i class="fa-solid fa-list-check text-teal-600 mr-1.5"></i> Programme & Conditions d'accès
+                </h3>
+                <p class="text-sm text-slate-600 leading-relaxed whitespace-pre-line">{{ event.programme_details }}</p>
+            </div>
+            {% endif %}
+
+            <!-- Jauge de remplissage -->
+            <div class="pt-4 border-t border-slate-100">
+                <div class="flex items-center justify-between text-xs font-bold mb-1.5">
+                    <span class="text-slate-600">Taux de réservation</span>
+                    <span class="text-slate-900">{{ event.places_reservees }} / {{ event.capacite_max }} billets émis ({{ event.taux_remplissage }}%)</span>
+                </div>
+                <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                    <div class="h-full bg-gradient-to-r from-teal-500 to-amber-500 rounded-full" style="width: {{ event.taux_remplissage }}%"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- CARTOUCHE SIGNATURE OFFICIELLE & QR PDF PUBLIC -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div class="bg-white rounded-3xl p-6 shadow-sm border border-slate-200 flex flex-col justify-between">
+                <div>
+                    <span class="text-[10px] font-black uppercase tracking-widest text-amber-600">
+                        <i class="fa-solid fa-signature mr-1"></i> Authenticité garantie
+                    </span>
+                    <h3 class="text-base font-black text-slate-900 mt-1">Signé par l'organisateur</h3>
+                    <p class="text-xs text-slate-500 mt-1">
+                        Cette signature figure sur tous les billets officiels de cet événement.
+                    </p>
+                </div>
+
+                <div class="my-4 p-4 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-center min-h-[110px]">
+                    {% if event.est_signe %}
+                    <img src="{{ event.signature_organisateur }}" alt="Signature organisateur" class="max-h-20 object-contain">
+                    {% else %}
+                    <span class="text-xs italic text-slate-400">Signature non renseignée</span>
+                    {% endif %}
+                </div>
+
+                <div class="text-xs text-slate-600 flex items-center justify-between border-t border-slate-100 pt-3">
+                    <span class="font-bold text-slate-900">{{ event.signature_nom|default:"Organisateur TunisSpot" }}</span>
+                    {% if event.signature_date %}
+                    <span class="text-[11px] text-slate-400">{{ event.signature_date|date:"d/m/Y H:i" }}</span>
+                    {% endif %}
+                </div>
+            </div>
+
+            {% if unlocked_billets %}
+            <div class="bg-slate-900 text-white rounded-3xl p-6 shadow-sm flex flex-col justify-between space-y-4">
+                <div>
+                    <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-black uppercase tracking-widest">
+                        <i class="fa-solid fa-unlock mr-1"></i> Débloqué après inscription
+                    </span>
+                    <h3 class="text-base font-black mt-2">Votre Billet & QR Code</h3>
+                    <p class="text-[11px] text-slate-400 mt-1">
+                        Référence <strong>{{ user_reservation.reference }}</strong> • Également envoyé à {{ user_reservation.email }}
+                    </p>
+                </div>
+
+                {% with first_item=unlocked_billets.0 %}
+                <div class="flex items-center gap-4 bg-white/5 border border-white/10 rounded-2xl p-3">
+                    <div class="p-1.5 bg-white rounded-xl flex-shrink-0">
+                        <img src="data:image/png;base64,{{ first_item.qr_b64 }}" alt="QR Code Billet" class="w-20 h-20">
+                    </div>
+                    <div class="min-w-0 text-xs space-y-1">
+                        <span class="block text-[10px] text-amber-300 font-bold uppercase">Titulaire</span>
+                        <span class="block font-black text-white truncate">{{ first_item.billet.nom_detenteur }}</span>
+                        <span class="block font-mono text-[10px] text-slate-400">{{ first_item.billet.numero_billet }}</span>
+                    </div>
+                </div>
+                {% endwith %}
+
+                <div class="grid grid-cols-2 gap-2">
+                    <a href="{% url 'events:reservation_success' user_reservation.reference %}"
+                       class="py-2.5 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black text-center transition">
+                        Voir mes billets ({{ unlocked_billets|length }})
+                    </a>
+                    <a href="{% url 'events:event_details_pdf' event.id %}?download=1"
+                       class="py-2.5 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black text-center transition">
+                        <i class="fa-solid fa-file-pdf mr-1"></i> PDF complet
+                    </a>
+                </div>
+            </div>
+            {% else %}
+            <div class="bg-slate-900 text-white rounded-3xl p-6 shadow-sm flex flex-col items-center text-center justify-between space-y-4">
+                <div class="w-14 h-14 rounded-2xl bg-amber-500/15 border border-amber-400/40 text-amber-400 flex items-center justify-center text-2xl">
+                    <i class="fa-solid fa-lock"></i>
+                </div>
+                <div>
+                    <span class="text-[10px] font-black uppercase tracking-widest text-amber-400">Accès Sécurisé</span>
+                    <h3 class="text-base font-black mt-1">QR Code & Billet PDF Verrouillés</h3>
+                    <p class="text-xs text-slate-300 mt-2 leading-relaxed">
+                        Réservez votre billet avec vos coordonnées et validez le code reçu par <strong>Email</strong> pour recevoir votre billet PDF par email et débloquer votre <strong>QR Code</strong> ici.
+                    </p>
+                </div>
+                <span class="w-full py-2.5 px-3 rounded-xl bg-white/10 border border-white/15 text-slate-300 text-[11px] font-bold">
+                    <i class="fa-solid fa-arrow-right mr-1 text-amber-400"></i> Complétez la fiche de réservation à droite
+                </span>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- BONUS OFFRES PARTENAIRES SUR LE MÊME LIEU -->
+        {% if active_offres %}
+        <div class="bg-gradient-to-r from-amber-50 to-orange-50 rounded-3xl p-6 border border-amber-200">
+            <h3 class="text-sm font-black text-amber-900 uppercase tracking-wider mb-3">
+                <i class="fa-solid fa-gift text-amber-600 mr-1.5"></i> Bons plans inclus chez {{ event.lieu.nom }}
+            </h3>
+            <div class="space-y-2.5">
+                {% for off in active_offres %}
+                <div class="bg-white rounded-2xl p-3.5 border border-amber-200/70 flex items-center justify-between gap-3">
+                    <div>
+                        <p class="text-sm font-black text-slate-900">{{ off.titre }}</p>
+                        <p class="text-xs text-slate-500">{{ off.description }}</p>
+                    </div>
+                    <div class="text-right flex-shrink-0">
+                        <span class="inline-block px-2.5 py-1 rounded-full bg-orange-600 text-white text-xs font-black">-{{ off.reduction_pourcentage }}%</span>
+                        <span class="block font-mono text-[10px] font-bold text-amber-800 mt-1">{{ off.code_promo|default:"SUR PLACE" }}</span>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- COLONNE DROITE : FICHE DE RÉSERVATION DE BILLET + DOUBLE VÉRIFICATION -->
+    <div class="lg:col-span-5 lg:sticky lg:top-24">
+        <div class="bg-white rounded-3xl p-6 sm:p-7 shadow-xl border-2 border-slate-900/10 space-y-5">
+            <div class="flex items-center justify-between pb-4 border-b border-slate-100">
+                <div>
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-700 text-[10px] font-black uppercase tracking-wider mb-1">
+                        <i class="fa-solid fa-shield-check mr-1"></i> Vérification par Email
+                    </span>
+                    <h2 class="text-xl font-black text-slate-900">Fiche de Réservation de Billet</h2>
+                </div>
+                <div class="text-right">
+                    <span class="block text-[10px] text-slate-400 uppercase font-bold">Design Billet</span>
+                    <span class="text-xs font-black text-amber-600">{{ event.get_theme_billet_display|truncatechars:18 }}</span>
+                </div>
+            </div>
+
+            {% if event.est_complet %}
+            <div class="p-6 rounded-2xl bg-rose-50 border border-rose-200 text-center space-y-2">
+                <i class="fa-solid fa-ticket-simple text-3xl text-rose-500"></i>
+                <p class="text-sm font-black text-rose-900">Événement complet</p>
+                <p class="text-xs text-rose-700">Toutes les places ({{ event.capacite_max }}) ont déjà été réservées.</p>
+            </div>
+            {% else %}
+            {% if event.prix > 0 %}
+            <form method="GET" class="p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200 space-y-2">
+                <label class="block text-[11px] font-black text-amber-900 uppercase">
+                    <i class="fa-solid fa-tag mr-1"></i> Simuler un code promo du lieu
+                </label>
+                <div class="flex gap-2">
+                    <input type="text" name="code_promo" value="{{ code_promo_input|default:'' }}" placeholder="Ex: TUNISSPOT15"
+                           class="flex-1 px-3 py-1.5 text-xs bg-white border border-amber-300 rounded-xl font-mono uppercase">
+                    <button type="submit" class="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-black rounded-xl transition">
+                        Appliquer
+                    </button>
+                </div>
+                {% if promo_result %}
+                <p class="text-[11px] font-bold {% if promo_result.ok %}text-emerald-700{% else %}text-rose-700{% endif %}">
+                    {{ promo_result.message }}
+                    {% if promo_result.ok %}
+                    <span class="block text-slate-900 mt-0.5">Tarif remisé : <b>{{ promo_result.prix_final }} DT</b> / billet</span>
+                    {% endif %}
+                </p>
+                {% endif %}
+            </form>
+            {% endif %}
+
+            <form method="POST" class="space-y-4">
+                {% csrf_token %}
+
+                {% if form.errors %}
+                <div class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">
+                    {% for field, errors in form.errors.items %}
+                        {% for err in errors %}<p>• {{ err }}</p>{% endfor %}
+                    {% endfor %}
+                </div>
+                {% endif %}
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase mb-1">
+                        Nom & Prénom du détenteur *
+                    </label>
+                    {{ form.nom_complet }}
+                    <p class="text-[11px] text-slate-400 mt-1">
+                        <i class="fa-solid fa-id-card text-amber-500 mr-1"></i> Ce nom sera imprimé directement sur votre billet officiel.
+                    </p>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase mb-1">
+                        Adresse Email * <span class="text-[10px] font-normal text-indigo-600">(Code OTP + Billet PDF envoyé ici)</span>
+                    </label>
+                    {{ form.email }}
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase mb-1">
+                        Numéro de téléphone *
+                    </label>
+                    {{ form.telephone }}
+                </div>
+
+                <div class="grid grid-cols-2 gap-3 items-center bg-slate-50 p-3.5 rounded-2xl border border-slate-200">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Nombre de billets</label>
+                        {{ form.quantite }}
+                    </div>
+                    <div class="text-right">
+                        <span class="block text-[10px] font-bold uppercase text-slate-400">Total estimé</span>
+                        <span id="totalPriceDisplay" class="text-xl font-black text-slate-900">
+                            {% if event.prix == 0 %}GRATUIT{% else %}{{ event.prix }} DT{% endif %}
+                        </span>
+                    </div>
+                </div>
+
+                <div id="multiHoldersBox" class="hidden space-y-2">
+                    <label class="block text-xs font-bold text-slate-700 uppercase">
+                        Noms sur chaque billet (1 par ligne)
+                    </label>
+                    {{ form.noms_participants }}
+                    <p class="text-[11px] text-slate-400">
+                        Chaque billet aura exactement le même design officiel de l'événement, seul le nom du titulaire changera.
+                    </p>
+                </div>
+
+                <div class="p-3.5 rounded-2xl bg-indigo-50/70 border border-indigo-100 text-[11px] text-indigo-900 space-y-1">
+                    <p class="font-bold"><i class="fa-solid fa-lock mr-1"></i> Processus sécurisé en 2 étapes :</p>
+                    <p>1. Réception immédiate d'un code de vérification sur votre <strong>Email</strong>.</p>
+                    <p>2. Validation du code → Envoi instantané de votre <strong>Billet PDF Officiel</strong> sur votre email.</p>
+                </div>
+
+                <button type="submit" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-teal-600 to-emerald-500 hover:brightness-110 text-white font-black text-sm shadow-lg transition flex items-center justify-center space-x-2">
+                    <i class="fa-solid fa-paper-plane"></i>
+                    <span>Recevoir mon code de vérification par Email</span>
+                </button>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    const qtyInput = document.getElementById('id_quantite');
+    const multiBox = document.getElementById('multiHoldersBox');
+    const totalEl = document.getElementById('totalPriceDisplay');
+    const unitPrice = parseFloat("{{ event.prix|default:0 }}".replace(',', '.')) || 0;
+
+    function updateQty() {
+        if (!qtyInput) return;
+        const q = Math.max(1, parseInt(qtyInput.value || '1', 10));
+        if (q > 1) {
+            multiBox?.classList.remove('hidden');
+        } else {
+            multiBox?.classList.add('hidden');
+        }
+        if (totalEl) {
+            totalEl.textContent = unitPrice === 0 ? 'GRATUIT' : `${(unitPrice * q).toFixed(2).replace(/\.00$/, '')} DT`;
+        }
+    }
+    qtyInput?.addEventListener('input', updateQty);
+    qtyInput?.addEventListener('change', updateQty);
+    updateQty();
+})();
+</script>
+{% endblock %}

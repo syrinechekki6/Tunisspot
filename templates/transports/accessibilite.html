@@ -1,0 +1,108 @@
+{% extends 'base.html' %}
+
+{% block title %}Accessibilité en transport - TunisSpot{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+    {% include 'transports/_menu.html' %}
+    <div>
+        <h1 class="text-2xl font-black text-slate-900">Où aller en peu de temps ?</h1>
+        <p class="text-xs text-slate-500">Toutes les stations et tous les lieux atteignables depuis un point, à pied et en transport, en tenant compte des horaires et des perturbations à l'heure choisie.</p>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div class="lg:col-span-4 space-y-6">
+            <form method="GET" class="bg-white p-6 rounded-3xl shadow-sm border border-slate-200 space-y-3">
+                {% for champ in form %}
+                <div>
+                    <label for="{{ champ.id_for_label }}" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">{{ champ.label }}</label>
+                    {{ champ }}
+                    {% for erreur in champ.errors %}<p class="text-[11px] text-rose-600 font-semibold mt-1">{{ erreur }}</p>{% endfor %}
+                </div>
+                {% endfor %}
+                <button type="submit" class="w-full py-3 bg-teal-600 hover:bg-teal-700 text-white font-bold text-sm rounded-xl">Afficher</button>
+            </form>
+
+            {% if resultat %}
+            <section class="bg-white p-6 rounded-3xl shadow-sm border border-slate-200">
+                <p class="text-lg font-black text-slate-900">{{ resultat.lieux|length }} lieu(x) sur {{ resultat.total_lieux }} en {{ resultat.budget }} min</p>
+                <p class="text-xs text-slate-500 mb-3">Départ le {{ resultat.quand|date:"d/m à H:i" }}, {{ resultat.stations|length }} station(s) atteinte(s).</p>
+                {% if resultat.perturbations %}
+                <p class="text-xs text-amber-700 font-semibold mb-3">{{ resultat.perturbations|length }} perturbation(s) en cours prise(s) en compte.</p>
+                {% endif %}
+                <div class="flex flex-wrap gap-2 mb-4 text-[11px] font-bold">
+                    {% for bande, n in resultat.par_bande %}
+                    <span class="px-2 py-1 rounded-lg text-white bande-{{ bande }}">{{ n }} en moins de {{ bande }} min</span>
+                    {% endfor %}
+                </div>
+                <ol class="divide-y divide-slate-100 text-xs max-h-96 overflow-y-auto">
+                    {% for l in resultat.lieux %}
+                    <li class="py-2 flex justify-between gap-3">
+                        <a href="{% url 'spots:spot_detail' l.lieu.slug %}" class="font-bold text-slate-800 hover:text-teal-700">{{ l.lieu.nom }}<span class="block font-normal text-slate-400">{{ l.lieu.categorie }}{% if l.via %}, via {{ l.via.nom }}{% else %}, à pied{% endif %}</span></a>
+                        <span class="font-black text-slate-700 whitespace-nowrap">{{ l.minutes }} min</span>
+                    </li>
+                    {% empty %}
+                    <li class="py-2 text-slate-400">Aucun lieu atteignable dans ce temps.</li>
+                    {% endfor %}
+                </ol>
+            </section>
+            {% endif %}
+        </div>
+
+        <div class="lg:col-span-8 bg-white rounded-3xl p-3 shadow-sm border border-slate-200">
+            <div id="carte" class="w-full rounded-2xl" style="height: 620px; z-index: 1;"></div>
+            {% if carte %}
+            <p class="px-2 pt-2 text-[11px] text-slate-400">Les zones colorées autour des stations montrent la distance qu'il reste possible de parcourir à pied une fois descendu.</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{{ carte|json_script:"donnees-carte" }}
+<style>
+    .bande-15 { background: #059669; } .bande-30 { background: #0d9488; }
+    .bande-45 { background: #d97706; } .bande-60 { background: #dc2626; }
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const echapper = t => String(t).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c]);
+    const COULEURS = {15: '#059669', 30: '#0d9488', 45: '#d97706', 60: '#dc2626'};
+    const carte = L.map('carte').setView([36.84, 10.26], 12);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '&copy; OpenStreetMap'}).addTo(carte);
+    const donnees = JSON.parse(document.getElementById('donnees-carte').textContent);
+    if (!donnees) return;
+
+    const zones = L.layerGroup().addTo(carte);
+    const origine = [donnees.origine.lat, donnees.origine.lng];
+    L.circle(origine, {radius: donnees.origine.rayon, color: COULEURS[15], weight: 0, fillOpacity: 0.12}).addTo(zones);
+    donnees.stations.forEach(function (s) {
+        if (s.rayon > 0) {
+            L.circle([s.lat, s.lng], {radius: s.rayon, color: COULEURS[s.bande], weight: 0, fillOpacity: 0.12}).addTo(zones);
+        }
+    });
+    donnees.stations.forEach(function (s) {
+        L.circleMarker([s.lat, s.lng], {radius: 5, color: COULEURS[s.bande], fillColor: '#fff', fillOpacity: 1, weight: 3})
+            .bindTooltip(echapper(s.nom) + ' : ' + s.minutes + ' min').addTo(carte);
+    });
+    donnees.lieux.forEach(function (l) {
+        L.circleMarker([l.lat, l.lng], {radius: 7, color: '#fff', fillColor: COULEURS[l.bande], fillOpacity: 1, weight: 2})
+            .bindTooltip(echapper(l.nom) + ' : ' + l.minutes + ' min').addTo(carte);
+    });
+    L.circleMarker(origine, {radius: 9, color: '#0f172a', fillColor: '#0f172a', fillOpacity: 1})
+        .bindTooltip('Départ : ' + echapper(donnees.origine.nom), {permanent: true, direction: 'top'}).addTo(carte);
+
+    const legende = L.control({position: 'bottomleft'});
+    legende.onAdd = function () {
+        const div = L.DomUtil.create('div', 'bg-white rounded-xl shadow px-3 py-2 text-[11px] font-bold');
+        div.innerHTML = donnees.bandes.map(b => '<div><span style="display:inline-block;width:10px;height:10px;border-radius:9999px;background:' + COULEURS[b] + ';margin-right:6px"></span>moins de ' + b + ' min</div>').join('');
+        return div;
+    };
+    legende.addTo(carte);
+
+    const points = [origine].concat(donnees.stations.map(s => [s.lat, s.lng]), donnees.lieux.map(l => [l.lat, l.lng]));
+    carte.fitBounds(points, {padding: [40, 40], maxZoom: 15});
+});
+</script>
+{% endblock %}

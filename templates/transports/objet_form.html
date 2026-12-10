@@ -1,0 +1,26 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ titre }} - TunisSpot{% endblock %}
+
+{% block content %}
+<div class="max-w-lg mx-auto px-4 py-12">
+    <div class="bg-white rounded-3xl p-8 shadow-sm border border-slate-200">
+        <h1 class="text-xl font-black text-slate-900 mb-6">{{ titre }}</h1>
+        <form method="POST" class="space-y-4" novalidate>
+            {% csrf_token %}
+            {{ form.non_field_errors }}
+            {% for champ in form %}
+            <div>
+                <label for="{{ champ.id_for_label }}" class="block text-xs font-bold text-slate-700 uppercase mb-1">{{ champ.label }}</label>
+                {{ champ }}
+                {% for erreur in champ.errors %}<p class="text-[11px] text-rose-600 font-semibold mt-1">{{ erreur }}</p>{% endfor %}
+            </div>
+            {% endfor %}
+            <div class="flex items-center justify-end space-x-3 pt-6 border-t border-slate-100">
+                <a href="{{ retour }}" class="px-5 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-600">Annuler</a>
+                <button type="submit" class="px-6 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold shadow">Enregistrer</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
